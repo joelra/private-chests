@@ -1,8 +1,21 @@
 # Changelog
 
-## 1.6.0 (unreleased)
+## 1.6.0 — 2026-12-28
 
-- Added support for Minecraft 26.4.x (`private-chests-1.6.0+26.4.1.jar`, Java 25+, Fabric Loader 0.20.0+). The 1.21.11, 26.1.x, 26.2, and 26.3 jars continue to ship alongside it.
+- Added support for Minecraft 26.4 and 26.4.1, with one jar for both.
+
+Nothing else changed: the 1.21.11, 26.1.x, 26.2, and 26.3 jars behave exactly like 1.5.0, so servers on those versions only need to update when they move to 26.4.
+
+### Compatibility notes
+
+- Five jars — install the one matching your server:
+  - `private-chests-1.6.0+1.21.11.jar` — Minecraft 1.21.11, Java 21+
+  - `private-chests-1.6.0+26.1.1.jar` — Minecraft 26.1.x, Java 25+
+  - `private-chests-1.6.0+26.2.jar` — Minecraft 26.2, Java 25+
+  - `private-chests-1.6.0+26.3.jar` — Minecraft 26.3, Java 25+
+  - `private-chests-1.6.0+26.4.1.jar` — Minecraft 26.4.x, Java 25+
+- Requires Fabric API and Fabric Loader 0.19.3+, or **0.20.0+ on Minecraft 26.4.x** — update the loader when you move to 26.4. Server-side only — players do not need to install anything.
+- Existing configs and locks work unchanged; the lock save format is the same on every jar.
 
 ## 1.5.0 â€” 2026-10-29
 
