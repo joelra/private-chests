@@ -68,16 +68,18 @@ public class AccessControlService {
     }
 
     public static boolean hasAdminPermission(PermissionSet permissions) {
+        return permissions.hasPermission(getAdminPermission());
+    }
+
+    public static Permission getAdminPermission() {
         // Config validation clamps the level to 1-4; anything else falls through
         // to the strictest permission rather than granting everyone admin.
-        Permission requiredPermission = switch (PrivateChests.getConfig().getAdminPermissionLevel()) {
+        return switch (PrivateChests.getConfig().getAdminPermissionLevel()) {
             case 1 -> Permissions.COMMANDS_MODERATOR;
             case 2 -> Permissions.COMMANDS_GAMEMASTER;
             case 3 -> Permissions.COMMANDS_ADMIN;
             default -> Permissions.COMMANDS_OWNER;
         };
-
-        return permissions.hasPermission(requiredPermission);
     }
 
     public static boolean isOwnerBanned(MinecraftServer server, LockRecord lock) {

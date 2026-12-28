@@ -1,6 +1,7 @@
 package com.simpleforapanda.privatechests.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -21,6 +22,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionProviderCheck;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -37,17 +40,21 @@ import java.util.Set;
 public class PrivateChestsCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        // 26.4 rejects arbitrary lambdas in requires(), so use vanilla's permission check
+        PermissionProviderCheck<CommandSourceStack> adminCheck =
+            Commands.hasPermission(new PermissionCheck.Require(AccessControlService.getAdminPermission()));
+
         // Register main command: /private_chests
         dispatcher.register(
             Commands.literal("private_chests")
-                .requires(source -> AccessControlService.hasAdminPermission(source.permissions()))
+                .requires(adminCheck)
                 .then(Commands.literal("unlock")
                     .then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .executes(PrivateChestsCommand::executeUnlockByPos)
                     )
                 )
                 .then(Commands.literal("unlock_player")
-                    .then(Commands.argument("player", StringArgumentType.word())
+                    .then(Commands.argument("player", wordArgument())
                         .executes(PrivateChestsCommand::executeUnlockByPlayer)
                     )
                 )
@@ -68,7 +75,7 @@ public class PrivateChestsCommand {
                     .then(Commands.literal("private")
                         .executes(ctx -> executeListInArea(ctx, 1, AccessMode.PRIVATE))
                     )
-                    .then(Commands.argument("radius", IntegerArgumentType.integer(0, 10))
+                    .then(Commands.argument("radius", integerArgument(0, 10))
                         .executes(ctx -> executeListInArea(ctx, IntegerArgumentType.getInteger(ctx, "radius"), null))
                         .then(Commands.literal("public")
                             .executes(ctx -> executeListInArea(ctx, IntegerArgumentType.getInteger(ctx, "radius"), AccessMode.PUBLIC))
@@ -94,9 +101,27 @@ public class PrivateChestsCommand {
         // Register shorter alias: /pchests
         dispatcher.register(
             Commands.literal("pchests")
-                .requires(source -> AccessControlService.hasAdminPermission(source.permissions()))
+                .requires(adminCheck)
                 .redirect(dispatcher.getRoot().getChild("private_chests"))
         );
+    }
+
+    // 26.4 only accepts Minecraft's own argument types, not Brigadier's. Parsed
+    // values are the same, so Brigadier's getString/getInteger still read them.
+    private static ArgumentType<String> wordArgument() {
+        //? if >=26.4 {
+        return net.minecraft.commands.arguments.StringArgument.word();
+        //?} else {
+        /*return StringArgumentType.word();
+        *///?}
+    }
+
+    private static ArgumentType<Integer> integerArgument(int min, int max) {
+        //? if >=26.4 {
+        return net.minecraft.commands.arguments.IntegerArgument.integer(min, max);
+        //?} else {
+        /*return IntegerArgumentType.integer(min, max);
+        *///?}
     }
 
     /**

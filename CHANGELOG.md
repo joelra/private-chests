@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 (unreleased)
+
+- Added support for Minecraft 26.4.x (`private-chests-1.6.0+26.4.1.jar`, Java 25+, Fabric Loader 0.20.0+). The 1.21.11, 26.1.x, 26.2, and 26.3 jars continue to ship alongside it.
+
 ## 1.5.0 — 2026-10-29
 
 - Added support for Minecraft 26.3.
