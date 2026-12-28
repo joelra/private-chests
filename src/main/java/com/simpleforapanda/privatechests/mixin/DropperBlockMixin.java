@@ -14,8 +14,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Mixin to block droppers from inserting items into locked containers.
+ * 26.4 removed DropperBlock's own dispenseFrom; droppers now inherit it from
+ * DispenserBlock, so the mixin targets the parent there and skips plain dispensers.
  */
-@Mixin(DropperBlock.class)
+//? if >=26.4 {
+@Mixin(DispenserBlock.class)
+//?} else {
+/*@Mixin(DropperBlock.class)
+*///?}
 public abstract class DropperBlockMixin {
 
     /**
@@ -24,6 +30,10 @@ public abstract class DropperBlockMixin {
      */
     @Inject(method = "dispenseFrom", at = @At("HEAD"), cancellable = true)
     private void onDispenseFrom(ServerLevel level, BlockState state, BlockPos pos, CallbackInfo ci) {
+        if (!(state.getBlock() instanceof DropperBlock)) {
+            return;
+        }
+
         Direction facing = state.getValue(DispenserBlock.FACING);
         BlockPos targetPos = pos.relative(facing);
 
