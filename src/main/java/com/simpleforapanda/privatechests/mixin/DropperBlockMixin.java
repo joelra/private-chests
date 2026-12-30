@@ -1,6 +1,6 @@
 package com.simpleforapanda.privatechests.mixin;
 
-import com.simpleforapanda.privatechests.service.AutomationBlockService;
+import com.simpleforapanda.privatechests.service.ProtectionService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -37,7 +37,7 @@ public abstract class DropperBlockMixin {
         Direction facing = state.getValue(DispenserBlock.FACING);
         BlockPos targetPos = pos.relative(facing);
 
-        if (AutomationBlockService.isAutomationBlocked(level, targetPos)) {
+        if (ProtectionService.isAutomationBlocked(level, targetPos)) {
             ci.cancel();
         }
     }

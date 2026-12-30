@@ -18,16 +18,8 @@ public enum AccessMode {
         this.marker = marker;
     }
 
-    public String getMarker() {
-        return marker;
-    }
-
     public boolean isPublic() {
         return this == PUBLIC;
-    }
-
-    public boolean isPrivate() {
-        return this == PRIVATE;
     }
 
     public static Optional<AccessMode> fromLine(String line) {

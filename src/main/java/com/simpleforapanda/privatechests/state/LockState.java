@@ -151,6 +151,21 @@ public class LockState extends SavedData {
         setDirty();
     }
 
+    /**
+     * Swaps one lock for its updated version. Does nothing if {@code current} is no
+     * longer the lock on its container, so an outdated copy can never bring back a
+     * removed lock or overwrite somebody else's.
+     */
+    public boolean replaceLock(LockRecord current, LockRecord updated) {
+        if (!getLocksByOwner(current.getOwnerUuid()).contains(current)) {
+            return false;
+        }
+        unindexRecord(current);
+        indexRecord(updated);
+        setDirty();
+        return true;
+    }
+
     boolean isLegacyImported() {
         return legacyImported;
     }
@@ -302,7 +317,7 @@ public class LockState extends SavedData {
 
     private void unindexRecord(LockRecord record) {
         for (BlockPos pos : record.getContainerPositions()) {
-            locksByPosition.remove(GlobalPos.of(record.getDimension(), pos));
+            locksByPosition.remove(GlobalPos.of(record.getDimension(), pos), record);
         }
 
         Set<LockRecord> ownerLocks = locksByOwner.get(record.getOwnerUuid());

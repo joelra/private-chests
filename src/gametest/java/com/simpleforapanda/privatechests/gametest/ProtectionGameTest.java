@@ -6,7 +6,6 @@ import com.simpleforapanda.privatechests.model.LockRecord;
 import com.simpleforapanda.privatechests.service.AccessControlService;
 import com.simpleforapanda.privatechests.service.SignEditService;
 import com.simpleforapanda.privatechests.state.LockState;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -222,14 +221,10 @@ public class ProtectionGameTest {
         }
 
         // Owner breaks the primary sign, releasing the lock
-        BlockPos signAbs = helper.absolutePos(SIGN_REL);
-        boolean allowed = PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
-            helper.getLevel(), owner, signAbs, helper.getLevel().getBlockState(signAbs), helper.getBlockEntity(SIGN_REL, SignBlockEntity.class));
-        if (!allowed) {
+        if (!owner.gameMode.destroyBlock(helper.absolutePos(SIGN_REL))) {
             helper.fail("Owner should be able to break their own protection sign");
             return;
         }
-        helper.setBlock(SIGN_REL, Blocks.AIR);
         if (lockAt(helper, CHEST_REL).isPresent()) {
             helper.fail("Breaking the protection sign should remove the lock");
             return;

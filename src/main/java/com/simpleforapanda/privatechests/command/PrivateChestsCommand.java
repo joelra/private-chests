@@ -30,8 +30,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Admin commands for managing private chests.
@@ -68,7 +68,7 @@ public class PrivateChestsCommand {
                     )
                 )
                 .then(Commands.literal("list_in_area")
-                    .executes(ctx -> executeListInArea(ctx, 1, null)) // Default 2x2 chunks (radius 1)
+                    .executes(ctx -> executeListInArea(ctx, 1, null)) // Default 3x3 chunks (radius 1)
                     .then(Commands.literal("public")
                         .executes(ctx -> executeListInArea(ctx, 1, AccessMode.PUBLIC))
                     )
@@ -128,43 +128,18 @@ public class PrivateChestsCommand {
      * Execute /private_chests unlock <pos>
      */
     private static int executeUnlockByPos(CommandContext<CommandSourceStack> ctx) {
-        try {
-            BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
-            CommandSourceStack source = ctx.getSource();
-            MinecraftServer server = source.getServer();
-            ServerLevel level = source.getLevel();
-            LockState lockState = LockState.get(server);
-
-            // Get container group at position
-            Set<BlockPos> containerGroup = ContainerUtils.getContainerGroup(level, pos);
-
-            if (containerGroup.isEmpty()) {
-                source.sendFailure(Component.literal("No lockable container found at " + ContainerUtils.positionToString(pos)));
-                return 0;
-            }
-
-            // Check if locked
-            Optional<LockRecord> lockOpt = lockState.getLock(level, containerGroup);
-            if (lockOpt.isEmpty()) {
-                source.sendFailure(Component.literal("No lock found at " + ContainerUtils.positionToString(pos)));
-                return 0;
-            }
-
-            // Remove lock
-            lockState.removeLock(lockOpt.get());
-
-            String containerType = ContainerUtils.getContainerTypeName(level, containerGroup);
-            source.sendSuccess(() -> Component.literal(
-                "Unlocked " + containerType + " at " + ContainerUtils.positionToString(pos)
-            ), true);
-
-            PrivateChests.LOGGER.info("Admin {} unlocked container at {}", source.getTextName(), pos);
-
-            return 1;
-        } catch (Exception e) {
-            ctx.getSource().sendFailure(Component.literal("Error: " + e.getMessage()));
+        CommandSourceStack source = ctx.getSource();
+        Optional<LockRecord> lock = LockCommandHelper.findLockOrFail(ctx);
+        if (lock.isEmpty()) {
             return 0;
         }
+
+        LockState.get(source.getServer()).removeLock(lock.get());
+
+        String container = LockCommandHelper.describe(source.getServer(), lock.get());
+        source.sendSuccess(() -> Component.literal("Unlocked " + container), true);
+        PrivateChests.LOGGER.info("Admin {} unlocked {}", source.getTextName(), container);
+        return 1;
     }
 
     /**
@@ -244,7 +219,7 @@ public class PrivateChestsCommand {
     /**
      * Execute /private_chests cleanup
      * Removes active lock records and dormant sign records whose protection sign
-     * no longer exists in the overworld. Only currently-loaded chunks are validated.
+     * no longer exists. Only currently-loaded chunks are validated.
      */
     private static int executeCleanup(CommandContext<CommandSourceStack> ctx) {
         CommandSourceStack source = ctx.getSource();
@@ -299,7 +274,7 @@ public class PrivateChestsCommand {
         int totalCount = locks.size();
 
         if (totalCount == 0) {
-            source.sendSuccess(() -> Component.literal("No " + describeFilter(modeFilter) + " protected containers found."), false);
+            source.sendSuccess(() -> Component.literal("No " + describeFilter(modeFilter) + "protected containers found."), false);
             return 0;
         }
 
@@ -336,61 +311,16 @@ public class PrivateChestsCommand {
      * Execute /private_chests info <pos>
      */
     private static int executeInfo(CommandContext<CommandSourceStack> ctx) {
-        try {
-            BlockPos pos = BlockPosArgument.getBlockPos(ctx, "pos");
-            CommandSourceStack source = ctx.getSource();
-            MinecraftServer server = source.getServer();
-            ServerLevel level = source.getLevel();
-            LockState lockState = LockState.get(server);
-
-            // Get container group at position
-            Set<BlockPos> containerGroup = ContainerUtils.getContainerGroup(level, pos);
-
-            if (containerGroup.isEmpty()) {
-                source.sendFailure(Component.literal("No lockable container found at " + ContainerUtils.positionToString(pos)));
-                return 0;
-            }
-
-            // Check if locked
-            Optional<LockRecord> lockOpt = lockState.getLock(level, containerGroup);
-            if (lockOpt.isEmpty()) {
-                source.sendFailure(Component.literal("No lock found at " + ContainerUtils.positionToString(pos)));
-                return 0;
-            }
-
-            LockRecord lock = lockOpt.get();
-
-            // Build info message – prefer live name when owner is online
-            String containerType = ContainerUtils.getContainerTypeName(level, containerGroup);
-            String position = ContainerUtils.positionToString(ContainerUtils.getPrimaryPosition(lock.getContainerPositions()));
-            String ownerName = AccessControlService.getOwnerName(server, lock);
-            Set<String> allowedUsers = lock.getAllowedUsers();
-
-            source.sendSuccess(() -> Component.literal("===== Lock Information ====="), false);
-            source.sendSuccess(() -> Component.literal("Container: " + containerType), false);
-            source.sendSuccess(() -> Component.literal("Location: " + position), false);
-            source.sendSuccess(() -> Component.literal("Owner: " + ownerName), false);
-            source.sendSuccess(() -> Component.literal("Mode: " + lock.getAccessMode().name().toLowerCase()), false);
-
-            if (lock.getAccessMode() == AccessMode.PUBLIC) {
-                source.sendSuccess(() -> Component.literal("Allowed Users: everyone"), false);
-            } else if (allowedUsers.isEmpty()) {
-                source.sendSuccess(() -> Component.literal("Allowed Users: (none - owner only)"), false);
-            } else {
-                source.sendSuccess(() -> Component.literal("Allowed Users: " + String.join(", ", allowedUsers)), false);
-            }
-
-            // Display timestamps
-            String createdDate = formatTimestamp(lock.getCreatedAt());
-            String updatedDate = formatTimestamp(lock.getLastUpdatedAt());
-            source.sendSuccess(() -> Component.literal("Created: " + createdDate), false);
-            source.sendSuccess(() -> Component.literal("Last Updated: " + updatedDate), false);
-
-            return 1;
-        } catch (Exception e) {
-            ctx.getSource().sendFailure(Component.literal("Error: " + e.getMessage()));
+        CommandSourceStack source = ctx.getSource();
+        Optional<LockRecord> lock = LockCommandHelper.findLockOrFail(ctx);
+        if (lock.isEmpty()) {
             return 0;
         }
+
+        LockCommandHelper.sendInfo(source, lock.get());
+        LockCommandHelper.send(source, "Created: " + formatTimestamp(lock.get().getCreatedAt()));
+        LockCommandHelper.send(source, "Last Updated: " + formatTimestamp(lock.get().getLastUpdatedAt()));
+        return 1;
     }
 
     /**
@@ -414,10 +344,11 @@ public class PrivateChestsCommand {
             locks = locks.stream().filter(lock -> lock.getAccessMode() == modeFilter).toList();
         }
 
+        int chunksAcross = chunkRadius * 2 + 1;
         if (locks.isEmpty()) {
             source.sendSuccess(() -> Component.literal(
-                "No " + describeFilter(modeFilter) + " protected containers found in "
-                    + (chunkRadius * 2) + "x" + (chunkRadius * 2) + " chunks around you."
+                "No " + describeFilter(modeFilter) + "protected containers found in "
+                    + chunksAcross + "x" + chunksAcross + " chunks around you."
             ), false);
             return 0;
         }
@@ -439,20 +370,9 @@ public class PrivateChestsCommand {
      * Prefers the live player name when the owner is currently online.
      */
     private static void sendLockInfo(CommandSourceStack source, LockRecord lock, MinecraftServer server) {
-        String ownerName = AccessControlService.getOwnerName(server, lock);
-
-        ServerLevel lockLevel = server.getLevel(lock.getDimension());
-        String containerType = lockLevel != null
-            ? ContainerUtils.getContainerTypeName(lockLevel, lock.getContainerPositions())
-            : "Container";
-        String position = ContainerUtils.positionToString(ContainerUtils.getPrimaryPosition(lock.getContainerPositions()));
-        String dimensionSuffix = lock.getDimension().equals(net.minecraft.world.level.Level.OVERWORLD)
-            ? ""
-            : " (" + lock.getDimension().identifier() + ")";
-
-        source.sendSuccess(() -> Component.literal(
-            "- " + containerType + " at " + position + dimensionSuffix + " | Owner: " + ownerName + " | Mode: " + lock.getAccessMode().name().toLowerCase()
-        ), false);
+        LockCommandHelper.send(source, "- " + LockCommandHelper.describe(server, lock)
+            + " | Owner: " + AccessControlService.getOwnerName(server, lock)
+            + " | Mode: " + LockCommandHelper.modeName(lock));
     }
 
     private static boolean isValidDormantSign(MinecraftServer server, DormantSignRecord record, int[] removedDormantCount) {
@@ -475,14 +395,14 @@ public class PrivateChestsCommand {
     }
 
     private static String describeFilter(AccessMode modeFilter) {
-        return modeFilter == null ? "" : modeFilter.name().toLowerCase() + " ";
+        return modeFilter == null ? "" : modeFilter.name().toLowerCase(Locale.ROOT) + " ";
     }
 
     private static String headerPrefix(AccessMode modeFilter) {
         if (modeFilter == null) {
             return "";
         }
-        String value = modeFilter.name().toLowerCase();
+        String value = modeFilter.name().toLowerCase(Locale.ROOT);
         return Character.toUpperCase(value.charAt(0)) + value.substring(1) + " ";
     }
 

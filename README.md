@@ -17,8 +17,9 @@ A server-side Minecraft mod for protecting chests and barrels using wall signs w
   - Blocks chest placement next to locked containers (non-owners)
   - Prevents additional signs on locked containers
   - Blocks hopper and hopper-minecart extraction and insertion
-  - Blocks dropper insertion
-  - Protects against TNT explosions
+  - Blocks dropper and crafter insertion
+  - Keeps copper golems from taking or adding items
+  - Protects against explosions, the wither, and the ender dragon
   - Prevents fire spread
 - **Bedrock Compatible**: Full support for Bedrock players via Floodgate/Geyser
 - **Admin Tools**: Commands for managing locks and viewing protection info
@@ -65,12 +66,12 @@ A server-side Minecraft mod for protecting chests and barrels using wall signs w
 
 **Remove protection**: Remove the active protection marker from both sides of the sign
 
-**Break chest**: Owners can break their locked chest directly (auto-removes lock)
+**Break chest**: Owners can break their locked chest directly (auto-removes lock). Breaking one half of a locked double chest keeps the other half locked, as long as the sign is on that other half.
 
 ### Public containers
 
 - `[public]` lets anyone open the container
-- `[public]` still keeps the container protected from block breaking, explosions, and fire
+- `[public]` still keeps the container protected from block breaking, explosions, and fire, and from hoppers and other automation
 - Only the sign owner or an admin can edit or remove a `[public]` sign
 - Extra protection signs placed on an already-protected container stay dormant until the current protection is gone and that sign's owner reactivates it
 
@@ -114,7 +115,7 @@ All commands require admin permission level 3 (configurable).
 /private_chests list_in_area [radius] public
 /private_chests list_in_area [radius] private
 ```
-Radius in chunks (default: 1 = 2x2 chunks). Max: 10.
+Radius in chunks around the one you are in (default: 1 = 3x3 chunks). Max: 10.
 
 **Get lock info:**
 ```
@@ -125,6 +126,17 @@ Shows owner, allowed users, and timestamps.
 **Remove lock:**
 ```
 /private_chests unlock <x> <y> <z>
+```
+
+**Remove all locks of a player:**
+```
+/private_chests unlock_player <player>
+```
+Also works for players who are offline.
+
+**Show how many locks each player has:**
+```
+/private_chests limits
 ```
 
 **Cleanup dangling records:**
@@ -169,13 +181,17 @@ Fully compatible with Floodgate/Geyser for Bedrock players:
 ## Technical Details
 
 - **Server-side only**: No client mod needed
-- **Data persistence**: Locks saved to `world/data/private_chests.dat`
+- **Data persistence**: Locks are saved with the world
+  - Minecraft 1.21.11: `world/data/private_chests.dat`
+  - Minecraft 26.x: `world/dimensions/minecraft/overworld/data/private-chests/private_chests.dat` (covers all dimensions)
+  - Locks from 1.21.11 are imported automatically the first time the world is opened on 26.x
 - **Dimension-aware**: Locks are tracked per dimension; matching coordinates in another dimension are unrelated
 - **Performance**: Packet-level interception and caching
 
 ## Known Limitations
 
 - **Access is granted by username, not UUID.** If a listed player changes their Minecraft name and someone else later claims the old name, that person would match the sign entry. Review allowed-user lists after name changes.
+- **Listing a Java player also lets in the Bedrock player of the same name.** The Floodgate prefix is ignored when matching sign entries, so that Bedrock players can be listed without it. A sign that lists either `Steve` or `.Steve` therefore admits both `Steve` (Java) and `.Steve` (Bedrock), who can be two different people.
 - **Underscores match spaces.** To support Bedrock names (which may contain spaces), `_` and ` ` are treated as equal when matching sign entries, so `John_Doe` (Java) and `John Doe` (Bedrock) cannot be distinguished.
 
 ## Known Issues
@@ -213,8 +229,8 @@ The project uses [Stonecutter](https://stonecutter.kikugie.dev/) to build for mu
 1. Clone the repository
 2. Open in IntelliJ IDEA or your preferred IDE
 3. Build every version: `./gradlew build` — jars land in `versions/<version>/build/libs/`
-4. Run tests: `./gradlew test` (unit) and `./gradlew runGametest` (in-world), or per version, e.g. `./gradlew :26.4.1:runGametest`
-5. Start a dev server for the active version: `./gradlew :26.4.1:runServer`
+4. Run tests: `./gradlew test` (unit) and `./gradlew runGametest` (in-world), or per version, e.g. `./gradlew :26.4.1:runGametest`. The in-world tests live in `src/gametest` and are not part of the released jars
+5. Start a dev server for the active version: `./gradlew :26.4.1:runServer`. The in-world tests are loaded there too: `/test run private-chests-gametest:*`
 6. Switch the active version for IDE editing with the `stonecutterSwitchTo...` Gradle tasks (run `Reset active project` before committing)
 
 ### Releasing

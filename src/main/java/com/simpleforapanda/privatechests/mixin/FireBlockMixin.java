@@ -13,7 +13,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Mixin to prevent fire from burning protected blocks.
+ * Mixin to prevent fire from burning protected blocks. Vanilla chests, barrels and
+ * signs do not burn, so this only matters when another mod makes them flammable.
  */
 @Mixin(FireBlock.class)
 public abstract class FireBlockMixin {

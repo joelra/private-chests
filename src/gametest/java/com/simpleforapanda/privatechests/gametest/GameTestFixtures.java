@@ -1,18 +1,20 @@
 package com.simpleforapanda.privatechests.gametest;
 
-import com.simpleforapanda.privatechests.model.AccessMode;
 import com.simpleforapanda.privatechests.model.LockRecord;
+import com.simpleforapanda.privatechests.service.AccessControlService;
 import com.simpleforapanda.privatechests.state.LockState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.FilteredText;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -38,13 +40,18 @@ final class GameTestFixtures {
      * and SignEditService run exactly as they would for a player packet.
      */
     static void editSign(GameTestHelper helper, BlockPos signRel, ServerPlayer editor, String... lines) {
+        helper.getBlockEntity(signRel, SignBlockEntity.class).setAllowedPlayerEditor(editor.getUUID());
+        editSignWithoutPermission(helper, signRel, editor, lines);
+    }
+
+    /** Sends sign text the way a modified client could: without having opened the sign. */
+    static void editSignWithoutPermission(GameTestHelper helper, BlockPos signRel, ServerPlayer editor, String... lines) {
         List<FilteredText> text = new ArrayList<>(4);
         for (int i = 0; i < 4; i++) {
             text.add(FilteredText.passThrough(i < lines.length ? lines[i] : ""));
         }
 
         SignBlockEntity sign = helper.getBlockEntity(signRel, SignBlockEntity.class);
-        sign.setAllowedPlayerEditor(editor.getUUID());
         //? if >=26.3 {
         sign.updateSignText(editor, net.minecraft.world.level.block.entity.SignTextSlot.FRONT, text);
         //?} else {
@@ -52,21 +59,26 @@ final class GameTestFixtures {
         *///?}
     }
 
+    static void placeSign(GameTestHelper helper, BlockPos signRel, Direction facing) {
+        helper.setBlock(signRel, Blocks.OAK_WALL_SIGN.defaultBlockState().setValue(WallSignBlock.FACING, facing));
+    }
+
+    /** Whether a player with no rights to the container could open it. */
+    static boolean strangerCanOpen(GameTestHelper helper, BlockPos containerRel) {
+        ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+        return AccessControlService.canAccess(stranger, helper.getLevel(), helper.absolutePos(containerRel)).allowed();
+    }
+
     /**
-     * Registers a lock for the container without a physical sign. The automation
-     * and destruction paths only consult the lock record, so no sign is needed.
+     * Locks the container for a player who is not around, with a real sign on its
+     * north side, since locks without a sign are discarded as soon as they are used.
      */
     static LockRecord lockDirectly(GameTestHelper helper, BlockPos containerRel, UUID ownerUuid, String ownerName) {
-        LockRecord record = new LockRecord(
-            helper.getLevel().dimension(),
-            ownerUuid,
-            ownerName,
-            helper.absolutePos(containerRel.north()),
-            Set.of(helper.absolutePos(containerRel)),
-            AccessMode.PRIVATE,
-            Set.of()
-        );
-        lockState(helper).addLock(record);
+        placeSign(helper, containerRel.north(), Direction.NORTH);
+        editSign(helper, containerRel.north(), helper.makeMockServerPlayerInLevel(), "[private]");
+        LockRecord created = lockAt(helper, containerRel).orElseThrow();
+        LockRecord record = created.withOwner(ownerUuid, ownerName);
+        lockState(helper).replaceLock(created, record);
         return record;
     }
 }

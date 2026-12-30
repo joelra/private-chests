@@ -1,6 +1,6 @@
 package com.simpleforapanda.privatechests.mixin;
 
-import com.simpleforapanda.privatechests.service.AutomationBlockService;
+import com.simpleforapanda.privatechests.service.ProtectionService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
@@ -34,7 +34,7 @@ public abstract class HopperBlockMixin {
         // Get the container above the hopper
         BlockPos pos = BlockPos.containing(hopper.getLevelX(), hopper.getLevelY() + 1, hopper.getLevelZ());
 
-        if (AutomationBlockService.isAutomationBlocked(level, pos)) {
+        if (ProtectionService.isAutomationBlocked(level, pos)) {
             cir.setReturnValue(false);
         }
     }
@@ -56,7 +56,7 @@ public abstract class HopperBlockMixin {
         Direction facing = hopper.getBlockState().getValue(net.minecraft.world.level.block.HopperBlock.FACING);
         BlockPos targetPos = pos.relative(facing);
 
-        if (AutomationBlockService.isAutomationBlocked(level, targetPos)) {
+        if (ProtectionService.isAutomationBlocked(level, targetPos)) {
             cir.setReturnValue(false);
         }
     }

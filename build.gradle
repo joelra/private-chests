@@ -28,18 +28,37 @@ repositories {
 }
 
 loom {
+	// There is no client code; the split only keeps client classes off main's
+	// classpath, so using one by accident fails to compile.
 	splitEnvironmentSourceSets()
+}
 
+// In-world tests live in their own source set (and mod) so they stay out of the release jar
+sourceSets {
+	gametest {
+		compileClasspath += main.compileClasspath + main.output
+		runtimeClasspath += main.runtimeClasspath + main.output
+	}
+}
+
+loom {
 	mods {
 		"private-chests" {
 			sourceSet sourceSets.main
-			sourceSet sourceSets.client
+		}
+		"private-chests-gametest" {
+			sourceSet sourceSets.gametest
 		}
 	}
 
 	runs {
+		server {
+			// Makes the tests available in the dev server through /test
+			source sourceSets.gametest
+		}
 		gametest {
 			server()
+			source sourceSets.gametest
 			name "Game Test"
 			vmArg "-Dfabric-api.gametest"
 			vmArg "-Dfabric-api.gametest.report-file=${project.layout.buildDirectory.get()}/junit-gametest.xml"

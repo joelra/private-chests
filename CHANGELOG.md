@@ -2,9 +2,42 @@
 
 ## 1.6.1 (unreleased)
 
+If you moved a server from Minecraft 1.21.11 to 26.x, install this update: it brings back the locks that went missing. It also closes several ways around a lock.
+
+### Security fixes
+
+- Copper golems no longer take items out of locked chests or put items into them.
+- Crafters can no longer push items into locked containers.
+- The wither and the ender dragon can no longer destroy locked containers or their signs.
+- Modified clients can no longer lock a container by sending text for a sign they are not allowed to edit, such as a waxed one.
+- `/lock info` and breaking blocks can no longer be used to make the server load far-away chunks.
+
 ### Fixes
 
 - **Locks are no longer lost when a server moves from Minecraft 1.21.11 to 26.x.** Minecraft 26.x keeps mod data in a different folder and does not bring the old lock file along, so every chest came up unlocked. Locks are now carried over automatically the first time the server starts, including on servers that already upgraded: the old locks come back, and any locks made since the upgrade are kept.
+- Placing a chest next to a locked one no longer removes the lock when the new chest joins a different neighbour.
+- Breaking one half of a locked double chest no longer unlocks the other half while its sign is still there.
+- Breaking an extra (inactive) protection sign now fully removes it. Previously the next player to place a sign in that spot could not edit or break it.
+- When protection is suspended because the owner is banned, the owner's signs can now be broken, not just the containers. Protection also returns as soon as a temporary ban runs out.
+- A container whose sign is gone is now treated as unlocked everywhere. Previously anyone could open it, but breaking it was still refused.
+- After you are refused a break on someone else's sign, the server now sends the sign's text again so it does not stay blank.
+
+### Changes
+
+- `/lock list` and `/private_chests list` no longer load chunks, so they no longer freeze the server when there are many locks. A lock from an earlier version is listed as "Container" until someone has been near it.
+- `/lock list` and `/lock info` now show the dimension for locks outside the overworld.
+- Hoppers, droppers, crafters, and copper golems are blocked for everyone's locks, including your own: automation cannot tell who built it.
+
+### Compatibility notes
+
+- Five jars — install the one matching your server:
+  - `private-chests-1.6.1+1.21.11.jar` — Minecraft 1.21.11, Java 21+
+  - `private-chests-1.6.1+26.1.1.jar` — Minecraft 26.1.x, Java 25+
+  - `private-chests-1.6.1+26.2.jar` — Minecraft 26.2, Java 25+
+  - `private-chests-1.6.1+26.3.jar` — Minecraft 26.3, Java 25+
+  - `private-chests-1.6.1+26.4.1.jar` — Minecraft 26.4.x, Java 25+
+- Requires Fabric API and Fabric Loader 0.19.3+, or 0.20.0+ on Minecraft 26.4.x. Server-side only — players do not need to install anything.
+- Existing configs work unchanged.
 
 ## 1.6.0 — 2026-12-28
 

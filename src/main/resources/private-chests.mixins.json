@@ -3,11 +3,14 @@
 	"package": "com.simpleforapanda.privatechests.mixin",
 	"compatibilityLevel": "${mixin_java_level}",
 	"mixins": [
-		"SignBreakPacketMixin",
 		"HopperBlockMixin",
 		"DropperBlockMixin",
+		"CrafterBlockMixin",
+		"CopperGolemTransportMixin",
 		"ExplosionMixin",
-		"FireBlockMixin"
+		"FireBlockMixin",
+		"MobBlockBreakMixin",
+		"EnderDragonMixin"
 	],
 	"server": [
 		"SignEditMixin"
