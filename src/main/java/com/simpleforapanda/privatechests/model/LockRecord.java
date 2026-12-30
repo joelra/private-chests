@@ -10,7 +10,9 @@ import net.minecraft.world.level.Level;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,6 +30,7 @@ public class LockRecord {
     private final Set<String> allowedUsers;
     private final long createdAt;
     private final long lastUpdatedAt;
+    private final ContainerKind containerKind; // null on records saved before 1.6.1
 
     public LockRecord(
         ResourceKey<Level> dimension,
@@ -52,6 +55,21 @@ public class LockRecord {
         long createdAt,
         long lastUpdatedAt
     ) {
+        this(dimension, ownerUuid, ownerName, signPos, containerPositions, accessMode, allowedUsers, createdAt, lastUpdatedAt, null);
+    }
+
+    private LockRecord(
+        ResourceKey<Level> dimension,
+        UUID ownerUuid,
+        String ownerName,
+        BlockPos signPos,
+        Set<BlockPos> containerPositions,
+        AccessMode accessMode,
+        Set<String> allowedUsers,
+        long createdAt,
+        long lastUpdatedAt,
+        ContainerKind containerKind
+    ) {
         this.dimension = dimension;
         this.ownerUuid = ownerUuid;
         this.ownerName = ownerName;
@@ -61,6 +79,24 @@ public class LockRecord {
         this.allowedUsers = new HashSet<>(allowedUsers);
         this.createdAt = createdAt;
         this.lastUpdatedAt = lastUpdatedAt;
+        this.containerKind = containerKind;
+    }
+
+    public LockRecord withAccess(AccessMode newMode, Set<String> newAllowedUsers) {
+        return new LockRecord(dimension, ownerUuid, ownerName, signPos, containerPositions, newMode, newAllowedUsers, createdAt, System.currentTimeMillis(), containerKind);
+    }
+
+    public LockRecord withOwner(UUID newOwnerUuid, String newOwnerName) {
+        return new LockRecord(dimension, newOwnerUuid, newOwnerName, signPos, containerPositions, accessMode, allowedUsers, createdAt, System.currentTimeMillis(), containerKind);
+    }
+
+    public LockRecord withContainerPositions(Set<BlockPos> newPositions) {
+        return new LockRecord(dimension, ownerUuid, ownerName, signPos, newPositions, accessMode, allowedUsers, createdAt, System.currentTimeMillis(), containerKind);
+    }
+
+    /** Descriptive only, so unlike the other changes this does not count as an update of the lock. */
+    public LockRecord withContainerKind(ContainerKind newKind) {
+        return new LockRecord(dimension, ownerUuid, ownerName, signPos, containerPositions, accessMode, allowedUsers, createdAt, lastUpdatedAt, newKind);
     }
 
     public ResourceKey<Level> getDimension() {
@@ -99,6 +135,11 @@ public class LockRecord {
         return lastUpdatedAt;
     }
 
+    /** Empty for locks saved before 1.6.1 whose container has not been visited since. */
+    public Optional<ContainerKind> getContainerKind() {
+        return Optional.ofNullable(containerKind);
+    }
+
     /**
      * Check if a username is in the allowed list (case-insensitive).
      * Also handles Floodgate prefix stripping and whitespace normalization.
@@ -120,9 +161,9 @@ public class LockRecord {
     }
 
     private String normalizeUsername(String username, String floodgatePrefix) {
-        String normalized = username.trim().toLowerCase();
+        String normalized = username.trim().toLowerCase(Locale.ROOT);
 
-        if (floodgatePrefix != null && !floodgatePrefix.isEmpty() && normalized.startsWith(floodgatePrefix.toLowerCase())) {
+        if (floodgatePrefix != null && !floodgatePrefix.isEmpty() && normalized.startsWith(floodgatePrefix.toLowerCase(Locale.ROOT))) {
             normalized = normalized.substring(floodgatePrefix.length());
         }
 
@@ -161,6 +202,9 @@ public class LockRecord {
 
         tag.putLong("CreatedAt", createdAt);
         tag.putLong("LastUpdatedAt", lastUpdatedAt);
+        if (containerKind != null) {
+            tag.putString("ContainerKind", containerKind.name());
+        }
 
         return tag;
     }
@@ -215,7 +259,9 @@ public class LockRecord {
         long createdAt = tag.getLong("CreatedAt").orElse(0L);
         long lastUpdatedAt = tag.getLong("LastUpdatedAt").orElse(0L);
 
-        return new LockRecord(dimension, ownerUuid, ownerName, signPos, containerPositions, accessMode, allowedUsers, createdAt, lastUpdatedAt);
+        ContainerKind containerKind = tag.getString("ContainerKind").flatMap(ContainerKind::fromSavedName).orElse(null);
+
+        return new LockRecord(dimension, ownerUuid, ownerName, signPos, containerPositions, accessMode, allowedUsers, createdAt, lastUpdatedAt, containerKind);
     }
 
     @Override

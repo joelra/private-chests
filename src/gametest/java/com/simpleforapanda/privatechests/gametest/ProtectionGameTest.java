@@ -1,12 +1,12 @@
 package com.simpleforapanda.privatechests.gametest;
 
+import java.util.List;
 import com.simpleforapanda.privatechests.PrivateChests;
 import com.simpleforapanda.privatechests.model.AccessMode;
 import com.simpleforapanda.privatechests.model.LockRecord;
 import com.simpleforapanda.privatechests.service.AccessControlService;
 import com.simpleforapanda.privatechests.service.SignEditService;
 import com.simpleforapanda.privatechests.state.LockState;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -222,14 +222,10 @@ public class ProtectionGameTest {
         }
 
         // Owner breaks the primary sign, releasing the lock
-        BlockPos signAbs = helper.absolutePos(SIGN_REL);
-        boolean allowed = PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
-            helper.getLevel(), owner, signAbs, helper.getLevel().getBlockState(signAbs), helper.getBlockEntity(SIGN_REL, SignBlockEntity.class));
-        if (!allowed) {
+        if (!owner.gameMode.destroyBlock(helper.absolutePos(SIGN_REL))) {
             helper.fail("Owner should be able to break their own protection sign");
             return;
         }
-        helper.setBlock(SIGN_REL, Blocks.AIR);
         if (lockAt(helper, CHEST_REL).isPresent()) {
             helper.fail("Breaking the protection sign should remove the lock");
             return;
@@ -371,5 +367,35 @@ public class ProtectionGameTest {
             }
             helper.succeed();
         });
+    }
+
+    @GameTest
+    public void repeatedAttemptsDoNotSpamChat(GameTestHelper helper) throws ReflectiveOperationException {
+        helper.setBlock(CHEST_REL, Blocks.CHEST);
+        lockDirectly(helper, CHEST_REL, ABSENT_OWNER, "AbsentOwner");
+        BlockPos signRel = CHEST_REL.north();
+        ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+
+        for (int i = 0; i < 5; i++) {
+            for (BlockPos rel : new BlockPos[]{CHEST_REL, signRel}) {
+                BlockPos abs = helper.absolutePos(rel);
+                stranger.gameMode.useItemOn(stranger, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false));
+                stranger.gameMode.destroyBlock(abs);
+            }
+            editSign(helper, signRel, stranger, "hacked");
+        }
+
+        List<String> expected = List.of(
+            "Cannot open AbsentOwner's protected chest. Permission denied.",
+            "Cannot break someone else's locked container.",
+            "You cannot edit someone else's protected sign.",
+            "You cannot break someone else's protected sign.");
+        List<String> received = GameTestFixtures.chatSentTo(stranger).stream().filter(expected::contains).toList();
+        if (!received.equals(expected)) {
+            helper.fail("Each refusal should be shown exactly once, but got: " + received);
+            return;
+        }
+        helper.succeed();
     }
 }

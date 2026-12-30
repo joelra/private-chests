@@ -4,6 +4,8 @@ import com.simpleforapanda.privatechests.PrivateChests;
 import com.simpleforapanda.privatechests.model.DormantSignRecord;
 import com.simpleforapanda.privatechests.model.LockRecord;
 import com.simpleforapanda.privatechests.service.AccessControlService;
+import com.simpleforapanda.privatechests.service.DenialMessages;
+import com.simpleforapanda.privatechests.service.LockService;
 import com.simpleforapanda.privatechests.service.SignEditService;
 import com.simpleforapanda.privatechests.state.LockState;
 import com.simpleforapanda.privatechests.util.ContainerUtils;
@@ -11,7 +13,7 @@ import com.simpleforapanda.privatechests.util.SignUtils;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -20,7 +22,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -51,17 +52,16 @@ public class ContainerEventHandler {
         BlockPos clickedPos = hitResult.getBlockPos();
         BlockState clickedState = level.getBlockState(clickedPos);
         ItemStack heldItem = player.getItemInHand(hand);
-        LockState lockState = LockState.get(serverLevel.getServer());
 
         if (SignUtils.isWallSign(clickedState)) {
-            InteractionResult signResult = handleSignInteraction(serverPlayer, level, clickedPos, lockState);
+            InteractionResult signResult = handleSignInteraction(serverPlayer, serverLevel, clickedPos);
             if (signResult != InteractionResult.PASS) {
                 return signResult;
             }
         }
 
         if (heldItem.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof ChestBlock) {
-            InteractionResult chestResult = handleChestPlacement(serverPlayer, level, clickedPos, clickedState, hitResult, lockState);
+            InteractionResult chestResult = handleChestPlacement(serverPlayer, serverLevel, clickedPos, clickedState, hitResult);
             if (chestResult != InteractionResult.PASS) {
                 return chestResult;
             }
@@ -73,11 +73,9 @@ public class ContainerEventHandler {
 
         // Checks the placed block rather than SignItem, which 26.3 removed
         if (heldItem.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof SignBlock) {
-            Optional<LockRecord> lockOpt = lockState.getLock(level, ContainerUtils.getContainerGroup(level, clickedPos));
-            if (lockOpt.isPresent() && !canManageLock(serverPlayer, lockOpt.get())) {
-                serverPlayer.sendSystemMessage(Component.literal(
-                    "You cannot place a sign on someone else's locked container."
-                ));
+            Optional<LockRecord> lockOpt = LockService.findLock(serverLevel, clickedPos);
+            if (lockOpt.isPresent() && !AccessControlService.canManage(serverPlayer, lockOpt.get())) {
+                DenialMessages.send(serverPlayer, "You cannot place a sign on someone else's locked container.");
                 serverPlayer.containerMenu.sendAllDataToRemote();
                 return InteractionResult.FAIL;
             }
@@ -85,49 +83,44 @@ public class ContainerEventHandler {
 
         AccessControlService.AccessResult result = AccessControlService.canAccess(serverPlayer, level, clickedPos);
         if (!result.allowed()) {
-            serverPlayer.sendSystemMessage(Component.literal(result.message()));
+            DenialMessages.send(serverPlayer, result.message());
             return InteractionResult.FAIL;
         }
 
         return InteractionResult.PASS;
     }
 
-    private static InteractionResult handleSignInteraction(ServerPlayer player, Level level, BlockPos signPos, LockState lockState) {
-        Optional<BlockPos> attachedPos = SignUtils.getAttachedBlock(level, signPos);
-        if (attachedPos.isEmpty()) {
+    private static InteractionResult handleSignInteraction(ServerPlayer player, ServerLevel level, BlockPos signPos) {
+        Optional<LockRecord> activeLock = SignUtils.getAttachedBlock(level, signPos)
+            .flatMap(attachedPos -> LockService.findLock(level, attachedPos));
+        if (activeLock.isPresent()) {
+            boolean controlledByThisSign = activeLock.get().getSignPos().equals(signPos);
+            return controlledByThisSign && !AccessControlService.canManage(player, activeLock.get())
+                ? denySignEdit(player)
+                : InteractionResult.PASS;
+        }
+
+        Optional<DormantSignRecord> dormantSign = LockService.findDormantSign(level, signPos);
+        if (dormantSign.isEmpty()) {
             return InteractionResult.PASS;
         }
-
-        Set<BlockPos> containerGroup = ContainerUtils.getContainerGroup(level, attachedPos.get());
-        Optional<LockRecord> activeLock = lockState.getLock(level, containerGroup);
-        Optional<DormantSignRecord> dormantSign = lockState.getDormantSign(level, signPos);
-
-        if (activeLock.isPresent() && activeLock.get().getSignPos().equals(signPos) && !canManageLock(player, activeLock.get())) {
-            player.sendSystemMessage(Component.literal("You cannot edit someone else's protected sign."));
-            return InteractionResult.FAIL;
+        if (!AccessControlService.canManage(player, dormantSign.get())) {
+            return denySignEdit(player);
         }
+        return SignEditService.reactivateDormantSign(player, level, signPos) ? InteractionResult.SUCCESS : InteractionResult.PASS;
+    }
 
-        if (dormantSign.isPresent() && activeLock.isEmpty()) {
-            if (!canManageDormantSign(player, dormantSign.get())) {
-                player.sendSystemMessage(Component.literal("You cannot edit someone else's protected sign."));
-                return InteractionResult.FAIL;
-            }
-
-            if (SignEditService.reactivateDormantSign(player, level, signPos)) {
-                return InteractionResult.SUCCESS;
-            }
-        }
-
-        return InteractionResult.PASS;
+    private static InteractionResult denySignEdit(ServerPlayer player) {
+        DenialMessages.send(player, "You cannot edit someone else's protected sign.");
+        return InteractionResult.FAIL;
     }
 
     private static InteractionResult handleChestPlacement(
         ServerPlayer player,
-        Level level,
+        ServerLevel level,
         BlockPos clickedPos,
         BlockState clickedState,
-        BlockHitResult hitResult,
-        LockState lockState
+        BlockHitResult hitResult
     ) {
         BlockPos placementPos = clickedState.canBeReplaced() ? clickedPos : clickedPos.relative(hitResult.getDirection());
 
@@ -138,59 +131,40 @@ public class ContainerEventHandler {
                 continue;
             }
 
-            Optional<LockRecord> lockOpt = lockState.getLock(level, ContainerUtils.getContainerGroup(level, adjacentPos));
+            Optional<LockRecord> lockOpt = LockService.findLock(level, adjacentPos);
             if (lockOpt.isEmpty()) {
                 continue;
             }
 
             LockRecord lock = lockOpt.get();
-            if (!canManageLock(player, lock)) {
-                player.sendSystemMessage(Component.literal(
-                    "You cannot place a chest next to someone else's locked chest."
-                ));
+            if (!AccessControlService.canManage(player, lock)) {
+                DenialMessages.send(player, "You cannot place a chest next to someone else's locked chest.");
                 player.containerMenu.sendAllDataToRemote();
                 return InteractionResult.FAIL;
             }
 
-            if (level instanceof ServerLevel serverLevel) {
-                // server.execute would run inline (we are on the server thread) and
-                // see the world before vanilla places the chest; defer a full tick.
-                var server = serverLevel.getServer();
-                server.schedule(new net.minecraft.server.TickTask(
-                    server.getTickCount() + 1,
-                    () -> updateLockForExtendedChest(serverLevel, placementPos, lock)
-                ));
-            }
+            // server.execute would run inline (we are on the server thread) and
+            // see the world before vanilla places the chest; defer a full tick.
+            var server = level.getServer();
+            server.schedule(new TickTask(
+                server.getTickCount() + 1,
+                () -> updateLockForExtendedChest(level, placementPos, lock)
+            ));
         }
 
         return InteractionResult.PASS;
     }
 
     private static void updateLockForExtendedChest(ServerLevel level, BlockPos newChestPos, LockRecord existingLock) {
-        BlockState placedState = level.getBlockState(newChestPos);
-        if (!(placedState.getBlock() instanceof ChestBlock)) {
+        Set<BlockPos> newContainerGroup = ContainerUtils.getContainerGroup(level, newChestPos);
+
+        // The new chest may have joined a different neighbour, or none at all
+        if (newContainerGroup.size() <= existingLock.getContainerPositions().size()
+            || !newContainerGroup.containsAll(existingLock.getContainerPositions())) {
             return;
         }
 
-        LockState lockState = LockState.get(level.getServer());
-        Set<BlockPos> newContainerGroup = ContainerUtils.getContainerGroup(level, newChestPos);
-
-        if (newContainerGroup.size() > existingLock.getContainerPositions().size()) {
-            LockRecord updatedLock = new LockRecord(
-                existingLock.getDimension(),
-                existingLock.getOwnerUuid(),
-                existingLock.getOwnerName(),
-                existingLock.getSignPos(),
-                newContainerGroup,
-                existingLock.getAccessMode(),
-                existingLock.getAllowedUsers(),
-                existingLock.getCreatedAt(),
-                System.currentTimeMillis()
-            );
-
-            lockState.removeLock(existingLock);
-            lockState.addLock(updatedLock);
-
+        if (LockState.get(level.getServer()).replaceLock(existingLock, existingLock.withContainerPositions(newContainerGroup))) {
             PrivateChests.LOGGER.info(
                 "Updated lock at {} - chest extended from {} to {} positions",
                 existingLock.getSignPos(),
@@ -198,13 +172,5 @@ public class ContainerEventHandler {
                 newContainerGroup.size()
             );
         }
-    }
-
-    private static boolean canManageLock(ServerPlayer player, LockRecord lock) {
-        return player.getUUID().equals(lock.getOwnerUuid()) || AccessControlService.isAdmin(player);
-    }
-
-    private static boolean canManageDormantSign(ServerPlayer player, DormantSignRecord dormantSign) {
-        return player.getUUID().equals(dormantSign.getOwnerUuid()) || AccessControlService.isAdmin(player);
     }
 }

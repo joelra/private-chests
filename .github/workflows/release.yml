@@ -82,3 +82,14 @@ jobs:
             --title "$GITHUB_REF_NAME" \
             --notes-file release-notes.md \
             --verify-tag
+
+  modrinth:
+    name: Modrinth
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/modrinth.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}

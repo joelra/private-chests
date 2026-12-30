@@ -1,7 +1,10 @@
 package com.simpleforapanda.privatechests.util;
 
+import com.simpleforapanda.privatechests.model.ContainerKind;
+import com.simpleforapanda.privatechests.model.LockRecord;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.Block;
@@ -47,7 +50,7 @@ public class ContainerUtils {
             return group;
         }
 
-        group.add(pos);
+        group.add(pos.immutable());
 
         // Check if this is a double chest
         if (state.getBlock() instanceof ChestBlock) {
@@ -73,27 +76,24 @@ public class ContainerUtils {
     }
 
     /**
-     * Get the container type name for display.
+     * The kind of a lockable container.
      */
-    public static String getContainerTypeName(Level level, Set<BlockPos> positions) {
-        if (positions.isEmpty()) {
-            return "Unknown";
+    public static ContainerKind getKind(BlockState state) {
+        return state.getBlock() instanceof BarrelBlock ? ContainerKind.BARREL : ContainerKind.CHEST;
+    }
+
+    /**
+     * Name of a locked container for display, e.g. "Double Chest". Never loads a
+     * chunk: locks saved before kinds were recorded read "Container" until someone
+     * is near them.
+     */
+    public static String describe(ServerLevel level, LockRecord lock) {
+        BlockPos pos = getPrimaryPosition(lock.getContainerPositions());
+        ContainerKind kind = lock.getContainerKind().orElse(null);
+        if (kind == null && level != null && level.isLoaded(pos) && isLockableContainer(level.getBlockState(pos))) {
+            kind = getKind(level.getBlockState(pos));
         }
-
-        BlockPos firstPos = positions.iterator().next();
-        BlockState state = level.getBlockState(firstPos);
-
-        if (state.getBlock() instanceof BarrelBlock) {
-            return "Barrel";
-        } else if (state.getBlock() instanceof ChestBlock) {
-            if (positions.size() > 1) {
-                return "Double Chest";
-            } else {
-                return "Chest";
-            }
-        }
-
-        return "Container";
+        return kind == null ? "Container" : kind.displayName(lock.getContainerPositions().size());
     }
 
     /**

@@ -1,6 +1,5 @@
 package com.simpleforapanda.privatechests.gametest;
 
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -30,14 +29,7 @@ public class BreakProtectionGameTest {
     }
 
     private static boolean tryBreak(GameTestHelper helper, ServerPlayer player, BlockPos rel) {
-        BlockPos abs = helper.absolutePos(rel);
-        return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
-            helper.getLevel(),
-            player,
-            abs,
-            helper.getLevel().getBlockState(abs),
-            helper.getLevel().getBlockEntity(abs)
-        );
+        return player.gameMode.destroyBlock(helper.absolutePos(rel));
     }
 
     @GameTest

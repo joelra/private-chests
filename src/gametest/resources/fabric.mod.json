@@ -1,0 +1,21 @@
+{
+	"schemaVersion": 1,
+	"id": "private-chests-gametest",
+	"version": "1.0.0",
+	"name": "Private Chests Game Tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"com.simpleforapanda.privatechests.gametest.ProtectionGameTest",
+			"com.simpleforapanda.privatechests.gametest.ContainerTypesGameTest",
+			"com.simpleforapanda.privatechests.gametest.BreakProtectionGameTest",
+			"com.simpleforapanda.privatechests.gametest.PlacementRestrictionGameTest",
+			"com.simpleforapanda.privatechests.gametest.MobAndAutomationGameTest",
+			"com.simpleforapanda.privatechests.gametest.LockConsistencyGameTest",
+			"com.simpleforapanda.privatechests.gametest.CommandGameTest"
+		]
+	},
+	"depends": {
+		"private-chests": "*"
+	}
+}

@@ -1,12 +1,9 @@
 package com.simpleforapanda.privatechests.service;
 
 import com.simpleforapanda.privatechests.PrivateChests;
-import com.simpleforapanda.privatechests.config.ModConfig;
-import com.simpleforapanda.privatechests.model.AccessMode;
+import com.simpleforapanda.privatechests.model.DormantSignRecord;
 import com.simpleforapanda.privatechests.model.LockRecord;
-import com.simpleforapanda.privatechests.state.LockState;
 import com.simpleforapanda.privatechests.util.ContainerUtils;
-import com.simpleforapanda.privatechests.util.SignUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -17,8 +14,8 @@ import net.minecraft.server.permissions.Permissions;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.world.level.Level;
 
+import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Service for checking access control on protected containers.
@@ -29,38 +26,30 @@ public class AccessControlService {
             return AccessResult.allow();
         }
 
-        MinecraftServer server = serverLevel.getServer();
-        LockState lockState = LockState.get(server);
-        Set<BlockPos> containerGroup = ContainerUtils.getContainerGroup(level, containerPos);
-        Optional<LockRecord> lockOpt = lockState.getLock(level, containerGroup);
-
-        if (lockOpt.isEmpty()) {
+        Optional<LockRecord> enforcedLock = LockService.findEnforcedLock(serverLevel, containerPos);
+        if (enforcedLock.isEmpty()) {
             return AccessResult.allow();
         }
 
-        LockRecord lock = lockOpt.get();
-        if (!SignUtils.isValidProtectionSign(level, lock.getSignPos(), lock.getContainerPositions())) {
-            PrivateChests.LOGGER.info("Removing dangling lock at {} - sign no longer valid", containerPos);
-            lockState.removeLock(lock);
+        LockRecord lock = enforcedLock.get();
+        if (lock.getAccessMode().isPublic()
+            || canManage(player, lock)
+            || lock.isUserAllowed(player.getName().getString(), PrivateChests.getConfig().getFloodgatePrefix())) {
             return AccessResult.allow();
         }
 
-        if (shouldDisableProtectionForBannedOwner(server, lock)) {
-            return AccessResult.allow();
-        }
-
-        if (lock.getAccessMode() == AccessMode.PUBLIC || isAdmin(player) || player.getUUID().equals(lock.getOwnerUuid())) {
-            return AccessResult.allow();
-        }
-
-        ModConfig config = PrivateChests.getConfig();
-        if (lock.isUserAllowed(player.getName().getString(), config.getFloodgatePrefix())) {
-            return AccessResult.allow();
-        }
-
-        String ownerName = getOwnerName(server, lock);
-        String containerType = ContainerUtils.getContainerTypeName(level, lock.getContainerPositions()).toLowerCase();
+        String ownerName = getOwnerName(serverLevel.getServer(), lock);
+        String containerType = ContainerUtils.describe(serverLevel, lock).toLowerCase(Locale.ROOT);
         return AccessResult.deny("Cannot open " + ownerName + "'s protected " + containerType + ". Permission denied.");
+    }
+
+    /** Whether the player may edit, extend, transfer or remove this lock. */
+    public static boolean canManage(ServerPlayer player, LockRecord lock) {
+        return player.getUUID().equals(lock.getOwnerUuid()) || isAdmin(player);
+    }
+
+    public static boolean canManage(ServerPlayer player, DormantSignRecord dormantSign) {
+        return player.getUUID().equals(dormantSign.getOwnerUuid()) || isAdmin(player);
     }
 
     public static boolean isAdmin(ServerPlayer player) {
@@ -82,12 +71,15 @@ public class AccessControlService {
         };
     }
 
-    public static boolean isOwnerBanned(MinecraftServer server, LockRecord lock) {
-        return server.getPlayerList().getBans().isBanned(new NameAndId(lock.getOwnerUuid(), lock.getOwnerName()));
-    }
-
-    public static boolean shouldDisableProtectionForBannedOwner(MinecraftServer server, LockRecord lock) {
-        return PrivateChests.getConfig().isDisableProtectionIfOwnerBanned() && isOwnerBanned(server, lock);
+    /** Whether the lock is currently not enforced because its owner is banned. */
+    public static boolean isSuspended(MinecraftServer server, LockRecord lock) {
+        if (!PrivateChests.getConfig().isDisableProtectionIfOwnerBanned()) {
+            return false;
+        }
+        // isBanned alone still reports bans that have run out; get() drops those first
+        var bans = server.getPlayerList().getBans();
+        NameAndId owner = new NameAndId(lock.getOwnerUuid(), lock.getOwnerName());
+        return bans.isBanned(owner) && bans.get(owner) != null;
     }
 
     public static String getOwnerName(MinecraftServer server, LockRecord lock) {

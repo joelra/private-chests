@@ -61,27 +61,24 @@ public class SignUtils {
         return AccessMode.fromLines(lines);
     }
 
-    public static boolean containsProtectionMarker(SignBlockEntity signEntity, boolean isFront) {
-        return getAccessMode(signEntity, isFront).isPresent();
-    }
-
-    public static boolean containsProtectionMarker(java.util.List<net.minecraft.server.network.FilteredText> lines) {
-        return getAccessMode(lines).isPresent();
-    }
-
     public static Optional<BlockPos> getAttachedBlock(Level level, BlockPos signPos) {
         BlockState state = level.getBlockState(signPos);
         if (!isWallSign(state)) {
             return Optional.empty();
         }
 
-        Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-        return Optional.of(signPos.relative(facing.getOpposite()));
+        return Optional.of(getAttachedPos(state, signPos));
+    }
+
+    /** Where a wall sign hangs, given its state; also works once the sign itself is gone. */
+    public static BlockPos getAttachedPos(BlockState wallSign, BlockPos signPos) {
+        Direction facing = wallSign.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        return signPos.relative(facing.getOpposite());
     }
 
     public static Set<String> extractAllowedUsers(SignBlockEntity signEntity, boolean isFront) {
         Set<String> users = new HashSet<>();
-        int startLine = containsProtectionMarker(signEntity, isFront) ? 1 : 0;
+        int startLine = getAccessMode(signEntity, isFront).isPresent() ? 1 : 0;
         for (int i = startLine; i < 4; i++) {
             extractUsernamesFromLine(getLine(signEntity, isFront, i).trim(), users);
         }
@@ -90,7 +87,7 @@ public class SignUtils {
 
     public static Set<String> extractAllowedUsers(java.util.List<net.minecraft.server.network.FilteredText> lines) {
         Set<String> users = new HashSet<>();
-        int startLine = containsProtectionMarker(lines) ? 1 : 0;
+        int startLine = getAccessMode(lines).isPresent() ? 1 : 0;
         for (int i = startLine; i < Math.min(lines.size(), 4); i++) {
             extractUsernamesFromLine(lines.get(i).raw().trim(), users);
         }
@@ -112,8 +109,7 @@ public class SignUtils {
     }
 
     public static boolean isValidProtectionSign(Level level, BlockPos signPos, Set<BlockPos> containerPositions) {
-        BlockState state = level.getBlockState(signPos);
-        if (!isWallSign(state) || !isProtectionSign(level, signPos)) {
+        if (!isProtectionSign(level, signPos)) {
             return false;
         }
 

@@ -1,9 +1,10 @@
 package com.simpleforapanda.privatechests.event;
 
 import com.simpleforapanda.privatechests.PrivateChests;
-import com.simpleforapanda.privatechests.model.DormantSignRecord;
 import com.simpleforapanda.privatechests.model.LockRecord;
 import com.simpleforapanda.privatechests.service.AccessControlService;
+import com.simpleforapanda.privatechests.service.DenialMessages;
+import com.simpleforapanda.privatechests.service.LockService;
 import com.simpleforapanda.privatechests.state.LockState;
 import com.simpleforapanda.privatechests.util.ContainerUtils;
 import com.simpleforapanda.privatechests.util.SignUtils;
@@ -12,129 +13,94 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Handles block break events for protected containers and signs.
+ * Handles block break events for protected containers and signs. Permission is
+ * decided before the break; locks are only touched once the block is really gone,
+ * since another mod may still cancel the break in between.
  */
 public class BlockBreakHandler {
     public static void register() {
-        PlayerBlockBreakEvents.BEFORE.register(BlockBreakHandler::onBlockBreak);
+        PlayerBlockBreakEvents.BEFORE.register(BlockBreakHandler::beforeBreak);
+        PlayerBlockBreakEvents.AFTER.register(BlockBreakHandler::afterBreak);
+        DeniedBreakResync.register();
     }
 
-    private static boolean onBlockBreak(
-        Level level,
-        net.minecraft.world.entity.player.Player player,
-        BlockPos pos,
-        BlockState state,
-        BlockEntity blockEntity
-    ) {
+    private static boolean beforeBreak(Level level, Player player, BlockPos pos, BlockState state, BlockEntity blockEntity) {
         if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer serverPlayer)) {
             return true;
         }
 
-        LockState lockState = LockState.get(serverLevel.getServer());
-
         if (ContainerUtils.isLockableContainer(state)) {
-            return handleContainerBreak(serverPlayer, pos, serverLevel, lockState);
+            return LockService.findLock(serverLevel, pos).filter(lock -> !canBreak(serverPlayer, lock)).isEmpty()
+                || deny(serverPlayer, pos, "Cannot break someone else's locked container.");
         }
 
         if (SignUtils.isWallSign(state)) {
-            return handleSignBreak(serverPlayer, level, pos, lockState);
+            Optional<LockRecord> lock = LockService.findLockBySign(serverLevel, pos);
+            boolean allowed = lock.isPresent()
+                ? canBreak(serverPlayer, lock.get())
+                : LockService.findDormantSign(serverLevel, pos)
+                    .filter(sign -> !AccessControlService.canManage(serverPlayer, sign)).isEmpty();
+            return allowed || deny(serverPlayer, pos, "You cannot break someone else's protected sign.");
         }
 
         return true;
     }
 
-    private static boolean handleContainerBreak(ServerPlayer player, BlockPos pos, ServerLevel level, LockState lockState) {
-        Set<BlockPos> containerGroup = ContainerUtils.getContainerGroup(level, pos);
-        Optional<LockRecord> lockOpt = lockState.getLock(level, containerGroup);
-        if (lockOpt.isEmpty()) {
-            return true;
+    private static void afterBreak(Level level, Player player, BlockPos pos, BlockState state, BlockEntity blockEntity) {
+        if (!(level instanceof ServerLevel serverLevel) || !(player instanceof ServerPlayer serverPlayer)) {
+            return;
         }
 
-        LockRecord lock = lockOpt.get();
-        if (isOwnerBanned(player, lock)) {
-            lockState.removeLock(lock);
-            PrivateChests.LOGGER.info("Locked container at {} broken (owner banned), lock removed", pos);
-            return true;
+        LockState lockState = LockState.get(serverLevel.getServer());
+        if (ContainerUtils.isLockableContainer(state)) {
+            lockState.getLock(level, pos).ifPresent(lock -> afterContainerBreak(serverPlayer, serverLevel, pos, lock, lockState));
+        } else if (SignUtils.isWallSign(state)) {
+            lockState.removeDormantSign(level, pos);
+            lockState.getLock(level, SignUtils.getAttachedPos(state, pos))
+                .filter(lock -> lock.getSignPos().equals(pos))
+                .ifPresent(lock -> {
+                    lockState.removeLock(lock);
+                    PrivateChests.LOGGER.info("Player {} broke protected sign at {}, lock removed", player.getName().getString(), pos);
+                    serverPlayer.sendSystemMessage(Component.literal("Protection sign broken. Lock has been removed."));
+                });
+        }
+    }
+
+    private static void afterContainerBreak(ServerPlayer player, ServerLevel level, BlockPos pos, LockRecord lock, LockState lockState) {
+        Set<BlockPos> remaining = new HashSet<>(lock.getContainerPositions());
+        remaining.remove(pos);
+
+        // Breaking one half of a double chest leaves the other half and maybe its sign
+        if (!remaining.isEmpty() && SignUtils.isValidProtectionSign(level, lock.getSignPos(), remaining)) {
+            lockState.replaceLock(lock, lock.withContainerPositions(remaining));
+            PrivateChests.LOGGER.info("Player {} broke half of a locked chest at {}, other half stays locked", player.getName().getString(), pos);
+            player.sendSystemMessage(Component.literal("Half of the locked chest broken. The other half is still protected."));
+            return;
         }
 
-        if (player.getUUID().equals(lock.getOwnerUuid()) || AccessControlService.isAdmin(player)) {
-            lockState.removeLock(lock);
-            PrivateChests.LOGGER.info("Player {} broke their locked container at {}, lock removed", player.getName().getString(), pos);
-            player.sendSystemMessage(Component.literal("Locked container broken. Lock has been removed."));
-            return true;
-        }
+        lockState.removeLock(lock);
+        PrivateChests.LOGGER.info("Player {} broke locked container at {}, lock removed", player.getName().getString(), pos);
+        player.sendSystemMessage(Component.literal("Locked container broken. Lock has been removed."));
+    }
 
-        player.sendSystemMessage(Component.literal("Cannot break someone else's locked container."));
-        BlockState containerState = player.level().getBlockState(pos);
-        player.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(pos, containerState));
+    private static boolean canBreak(ServerPlayer player, LockRecord lock) {
+        return AccessControlService.canManage(player, lock)
+            || AccessControlService.isSuspended(player.level().getServer(), lock);
+    }
 
-        BlockEntity containerEntity = player.level().getBlockEntity(pos);
-        if (containerEntity != null) {
-            player.connection.send(net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket.create(containerEntity));
-        }
-
+    private static boolean deny(ServerPlayer player, BlockPos pos, String message) {
+        DenialMessages.send(player, message);
+        DeniedBreakResync.queue(player, pos);
         return false;
-    }
-
-    private static boolean handleSignBreak(ServerPlayer player, Level level, BlockPos signPos, LockState lockState) {
-        Optional<DormantSignRecord> dormantSign = lockState.getDormantSign(level, signPos);
-        if (dormantSign.isPresent()) {
-            return handleDormantSignBreak(player, dormantSign.get());
-        }
-
-        Optional<BlockPos> attachedPos = SignUtils.getAttachedBlock(level, signPos);
-        if (attachedPos.isEmpty()) {
-            return true;
-        }
-
-        Set<BlockPos> containerGroup = ContainerUtils.getContainerGroup(level, attachedPos.get());
-        Optional<LockRecord> lockOpt = lockState.getLock(level, containerGroup);
-        if (lockOpt.isPresent() && lockOpt.get().getSignPos().equals(signPos)) {
-            return handleProtectedSignBreak(player, lockOpt.get(), lockState);
-        }
-
-        return true;
-    }
-
-    private static boolean handleProtectedSignBreak(ServerPlayer player, LockRecord lock, LockState lockState) {
-        if (isOwnerBanned(player, lock)) {
-            lockState.removeLock(lock);
-            PrivateChests.LOGGER.info("Protected sign at {} broken (owner banned), lock removed", lock.getSignPos());
-            return true;
-        }
-
-        boolean isAdmin = AccessControlService.isAdmin(player);
-        if (isAdmin || player.getUUID().equals(lock.getOwnerUuid())) {
-            lockState.removeLock(lock);
-            PrivateChests.LOGGER.info("{} {} broke protected sign at {}, lock removed",
-                isAdmin ? "Admin" : "Owner", player.getName().getString(), lock.getSignPos());
-            player.sendSystemMessage(Component.literal("Protection sign broken. Lock has been removed."));
-            return true;
-        }
-
-        player.sendSystemMessage(Component.literal("You cannot break someone else's protected sign."));
-        return false;
-    }
-
-    private static boolean handleDormantSignBreak(ServerPlayer player, DormantSignRecord dormantSign) {
-        if (AccessControlService.isAdmin(player) || player.getUUID().equals(dormantSign.getOwnerUuid())) {
-            return true;
-        }
-
-        player.sendSystemMessage(Component.literal("You cannot break someone else's protected sign."));
-        return false;
-    }
-
-    private static boolean isOwnerBanned(ServerPlayer player, LockRecord lock) {
-        var server = player.level().getServer();
-        return AccessControlService.shouldDisableProtectionForBannedOwner(server, lock);
     }
 }

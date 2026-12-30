@@ -43,7 +43,20 @@ players**, not contributors. Rules:
 - Replace any `(unreleased)` marker with the release date:
   `## X.Y.Z — YYYY-MM-DD`.
 
-Show the rewritten entry to the user and get approval before committing.
+Start the section with the **Modrinth notes**, in a comment that does not show on GitHub:
+
+```
+<!-- modrinth
+- ...
+-->
+```
+
+Keep these VERY concise: a few bullets condensed from the entry, only what this
+release introduces, no Compatibility block. The same text goes on every jar; the
+Java requirement line is added per jar automatically.
+
+Show the rewritten entry, Modrinth notes included, to the user and get approval
+before committing.
 
 Also sweep `README.md` for staleness against this release: supported-version
 badge, requirements (per-jar Java versions), install instructions (jar
@@ -70,27 +83,21 @@ git push origin vX.Y.Z
   (one per Minecraft version, no `-sources` jars), tag marked Latest.
 - Link the release to the user.
 
-## 6. Modrinth publication
+## 6. Modrinth publication — automatic
 
-The mod is on Modrinth as `private-chests` (Fabric, server-only). The user
-uploads manually; prepare everything for them.
+After the GitHub release, the release workflow calls `.github/workflows/modrinth.yml`,
+which runs `.github/scripts/publish_modrinth.py`. It uploads the released jars to
+[private-chests](https://modrinth.com/mod/private-chests): one version per jar,
+channel Release, server-only, Fabric API required, and every game version the
+jar's `minecraft_range` covers. It uses the `MODRINTH_TOKEN` repository secret.
 
-**Version entries** — one per jar, VERY concise notes:
-
-- Version number `X.Y.Z+<mc>`, channel **Release**, environment
-  **server-only**, **Fabric API** as required dependency.
-- Game versions: the whole line the jar's `minecraft` range covers
-  (`~26.1` → 26.1, 26.1.1, 26.1.2, ...), matching prior entries for
-  that line (check `https://api.modrinth.com/v2/project/private-chests/version`).
-- Notes are **just what this release introduces** — the same short text on
-  every jar, condensed from the CHANGELOG entry (a few bullets, no
-  Compatibility block). Do NOT summarize skipped versions per line; every
-  Modrinth entry mirrors its GitHub release notes. The only per-jar
-  difference is the Java requirement line (21+ for `+1.21.11`, 25+ for 26.x).
-- Strip issue references like `(#5)` — they don't link on Modrinth.
-- Jars come from the GitHub release assets, never a local build.
-
-Show the notes and metadata to the user before they upload.
+- Preview before tagging, with any folder holding the five jars:
+  `python .github/scripts/publish_modrinth.py X.Y.Z <folder> --dry-run`
+- If only this job fails, fix the cause (often an expired token) and start the
+  Modrinth workflow by hand with the tag; versions already uploaded are skipped.
+  Never re-tag for it.
+- Results are on the run's Summary page as well as in the log. Verify five new
+  entries on `https://api.modrinth.com/v2/project/private-chests/version`.
 
 ## 7. Post-release
 

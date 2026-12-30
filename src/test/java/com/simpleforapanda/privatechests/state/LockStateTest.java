@@ -2,6 +2,7 @@ package com.simpleforapanda.privatechests.state;
 
 import com.simpleforapanda.privatechests.TestBootstrap;
 import com.simpleforapanda.privatechests.model.AccessMode;
+import com.simpleforapanda.privatechests.model.ContainerKind;
 import com.simpleforapanda.privatechests.model.DormantSignRecord;
 import com.simpleforapanda.privatechests.model.LockRecord;
 import net.minecraft.core.BlockPos;
@@ -17,6 +18,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LockStateTest {
@@ -179,5 +181,42 @@ class LockStateTest {
 
         assertTrue(state.getLock(Level.OVERWORLD, CHEST_POS).isPresent());
         assertTrue(state.getLock(Level.NETHER, CHEST_POS).isEmpty());
+    }
+
+    @Test
+    void replacingALockSwapsItsPositions() {
+        LockRecord lock = lockAt(Level.OVERWORLD, OWNER_A, CHEST_POS, CHEST_POS.east());
+        state.addLock(lock);
+
+        assertTrue(state.replaceLock(lock, lock.withContainerPositions(Set.of(CHEST_POS))));
+
+        assertTrue(state.getLock(Level.OVERWORLD, CHEST_POS).isPresent());
+        assertTrue(state.getLock(Level.OVERWORLD, CHEST_POS.east()).isEmpty());
+        assertEquals(1, state.countLocksForPlayer(OWNER_A));
+    }
+
+    @Test
+    void outdatedCopyCannotBringBackARemovedLock() {
+        LockRecord lock = lockAt(Level.OVERWORLD, OWNER_A, CHEST_POS);
+        state.addLock(lock);
+        state.removeLock(lock);
+
+        assertFalse(state.replaceLock(lock, lock.withOwner(OWNER_B, "B")));
+
+        assertTrue(state.getLock(Level.OVERWORLD, CHEST_POS).isEmpty());
+    }
+
+    @Test
+    void containerKindSurvivesSaveAndOldRecordsHaveNone() {
+        LockRecord old = lockAt(Level.OVERWORLD, OWNER_A, CHEST_POS);
+        LockRecord named = lockAt(Level.OVERWORLD, OWNER_A, CHEST_POS.above()).withContainerKind(ContainerKind.BARREL);
+        state.addLock(old);
+        state.addLock(named);
+
+        LockState loaded = LockState.load(state.save(new CompoundTag(), null), null);
+
+        assertTrue(loaded.getLock(Level.OVERWORLD, CHEST_POS).orElseThrow().getContainerKind().isEmpty());
+        assertEquals(ContainerKind.BARREL,
+            loaded.getLock(Level.OVERWORLD, CHEST_POS.above()).orElseThrow().getContainerKind().orElseThrow());
     }
 }

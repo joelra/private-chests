@@ -6,6 +6,7 @@ import net.minecraft.server.network.FilteredText;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -33,16 +34,26 @@ public abstract class SignEditMixin {
     }
     *///?}
 
+    @Unique
     private void handleSignUpdate(Player player, boolean isFrontText, List<FilteredText> filteredLines, CallbackInfo ci) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
 
         SignBlockEntity signEntity = (SignBlockEntity) (Object) this;
+        if (signEntity.isWaxed() || signEntity.getLevel() == null
+            || !serverPlayer.getUUID().equals(signEntity.getPlayerWhoMayEdit())) {
+            return; // Vanilla refuses this edit, so it must not create or change a lock either
+        }
+
         boolean allowed = SignEditService.handleSignEdit(serverPlayer, signEntity.getBlockPos(), signEntity, filteredLines, isFrontText);
 
         if (!allowed) {
             ci.cancel();
+            // Finish the edit the way vanilla does: free the sign for the next editor
+            // and show the client the text that is really there
+            signEntity.setAllowedPlayerEditor(null);
+            signEntity.getLevel().sendBlockUpdated(signEntity.getBlockPos(), signEntity.getBlockState(), signEntity.getBlockState(), 3);
         }
     }
 }

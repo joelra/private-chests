@@ -3,8 +3,13 @@ package com.simpleforapanda.privatechests;
 import com.simpleforapanda.privatechests.command.PlayerLockCommand;
 import com.simpleforapanda.privatechests.command.PrivateChestsCommand;
 import com.simpleforapanda.privatechests.config.ModConfig;
+import com.simpleforapanda.privatechests.event.BlockBreakHandler;
+import com.simpleforapanda.privatechests.event.ContainerEventHandler;
+//? if >=26
+import com.simpleforapanda.privatechests.state.LegacyLockImporter;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
 import org.slf4j.Logger;
@@ -30,8 +35,12 @@ public class PrivateChests implements ModInitializer {
 		config = ModConfig.load(FabricLoader.getInstance().getConfigDir());
 
 		// Register event handlers
-		com.simpleforapanda.privatechests.event.ContainerEventHandler.register();
-		com.simpleforapanda.privatechests.event.BlockBreakHandler.register();
+		ContainerEventHandler.register();
+		BlockBreakHandler.register();
+
+		// On 1.21.11 the "legacy" file is the live save, so there is nothing to import
+		//? if >=26
+		ServerLifecycleEvents.SERVER_STARTED.register(LegacyLockImporter::importIfNeeded);
 
 		// Register commands
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {

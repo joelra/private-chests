@@ -1,246 +1,135 @@
 # Private Chests
 
-A server-side Minecraft mod for protecting chests and barrels using wall signs with `[private]` and `[public]` markers.
+Lock chests and barrels on your Fabric server with a sign. Write `[private]` on it and only you and the players you list can open the container.
 
+Private Chests runs on the server only. Players join with an unmodified client, including Bedrock players through Geyser and Floodgate.
+
+[![Modrinth](https://img.shields.io/badge/Modrinth-Private%20Chests-1bd96a.svg)](https://modrinth.com/mod/private-chests)
+[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.11%20%7C%2026.1%20%7C%2026.2%20%7C%2026.3%20%7C%2026.4-green.svg)](#installation)
 [![License: LGPL v3](https://img.shields.io/badge/License-LGPL%20v3-blue.svg)](LICENSE)
-[![Minecraft](https://img.shields.io/badge/Minecraft-1.21.11%20%7C%2026.1%20%7C%2026.2%20%7C%2026.3%20%7C%2026.4-green.svg)](https://www.minecraft.net/)
-[![Fabric](https://img.shields.io/badge/Mod%20Loader-Fabric-orange.svg)](https://fabricmc.net/)
 
-## Features
+## Quick start
 
-- **Sign-Based Protection**: Place a wall sign on any chest or barrel with `[private]` or `[public]` on the first line (front or back)
-- **Multi-User Access**: Add usernames on remaining lines to grant access (comma-separated or line-by-line)
-- **Two-Sided Signs**: Use both front and back of signs
-- **Double Chest Support**: Automatically handles double chests and chest expansion
-- **Comprehensive Protection**:
-  - Prevents unauthorized opening
-  - Blocks chest placement next to locked containers (non-owners)
-  - Prevents additional signs on locked containers
-  - Blocks hopper and hopper-minecart extraction and insertion
-  - Blocks dropper insertion
-  - Protects against TNT explosions
-  - Prevents fire spread
-- **Bedrock Compatible**: Full support for Bedrock players via Floodgate/Geyser
-- **Admin Tools**: Commands for managing locks and viewing protection info
-- **Server-Side Only**: No client mod required
+1. Place a chest or barrel.
+2. Put a wall sign on it.
+3. Write `[private]` on the first line and the players who may open it below:
+
+   ```
+   [private]
+   Alex
+   Steve, Sam
+   ```
+
+You are the owner and always have access, so you don't need to list yourself.
+
+## What a lock does
+
+It works on chests (including double, trapped, and copper chests) and barrels, in every dimension.
+
+| | `[private]` | `[public]` |
+|---|---|---|
+| Who can open it | Owner, listed players, admins | Everyone |
+| Who can break it or change its sign | Owner, admins | Owner, admins |
+| Protected from explosions, fire, the wither, and the ender dragon | Yes | Yes |
+| Closed to hoppers, droppers, crafters, and copper golems | Yes | Yes |
+
+- Automation is blocked on your own containers too.
+- Other players can't put a sign on your locked container or place a chest next to your locked chest.
+- **Admins bypass all locks.** By default that includes server operators, so test with a player who isn't one.
+
+## Using signs
+
+- The marker goes on the first line of the front or back, in upper or lower case.
+- Names go on the remaining lines of either side, one per line or separated by commas. A side without a marker has room for names on all four lines.
+- The sign must be a wall sign attached to the container. Standing and hanging signs don't work.
+- One sign can't mix `[private]` and `[public]`.
+
+**Change access:** edit the sign.
+
+**Remove a lock:** break the sign or the container, or remove the marker from the sign.
+
+**Double chests:** add a chest to your locked one and the lock covers both halves. Break one half and the other stays locked if the sign is on it.
+
+**Extra signs:** a second `[private]` or `[public]` sign on a locked container does nothing at first. Once the original lock is gone, the owner of the second sign can right-click it to activate it.
+
+## Commands
+
+Coordinates refer to the dimension you are in.
+
+### For players
+
+| Command | What it does |
+|---|---|
+| `/lock list` | Lists your locks, with their mode and allowed players |
+| `/lock info <x> <y> <z>` | Shows the details of one of your locks |
+| `/lock transfer <player> <x> <y> <z>` | Gives one of your locks to a player who is online |
+
+### For admins
+
+These need permission level 3 by default. `/pchests` is a shorter alias for `/private_chests`.
+
+| Command | What it does |
+|---|---|
+| `/private_chests list [public\|private]` | Lists all locks |
+| `/private_chests list_in_area [radius] [public\|private]` | Lists locks around you. The radius is 0–10 chunks; the default of 1 covers 3x3 chunks |
+| `/private_chests info <x> <y> <z>` | Shows a lock's owner, allowed players, and dates |
+| `/private_chests limits` | Shows how many locks each player has |
+| `/private_chests unlock <x> <y> <z>` | Removes a lock |
+| `/private_chests unlock_player <player>` | Removes all locks of a player, who may be offline |
+| `/private_chests cleanup` | Removes leftover records of signs that no longer exist, in loaded chunks |
 
 ## Installation
 
-### Requirements
-- Minecraft 1.21.11, 26.1.x, 26.2, 26.3, or 26.4.x (use the jar matching your server version)
-- Fabric Loader 0.19.3+ (0.20.0+ for Minecraft 26.4.x)
-- Fabric API
-- Java 21+ for Minecraft 1.21.11, Java 25+ for 26.x
+You need [Fabric Loader](https://fabricmc.net/use/server/) and [Fabric API](https://modrinth.com/mod/fabric-api).
 
-### Steps
-1. Download the latest release from [Releases](https://github.com/joelra/private-chests/releases)
-2. Place the `.jar` file in your server's `mods` folder
-3. Start the server
+1. Download the jar for your Minecraft version from [Modrinth](https://modrinth.com/mod/private-chests/versions) or [GitHub](https://github.com/joelra/private-chests/releases).
+2. Put it in the server's `mods` folder.
+3. Restart the server.
 
-## Usage
+| Minecraft | Jar ends in | Java | Fabric Loader |
+|---|---|---|---|
+| 26.4.x | `+26.4.1.jar` | 25+ | 0.20.0+ |
+| 26.3 | `+26.3.jar` | 25+ | 0.19.3+ |
+| 26.2 | `+26.2.jar` | 25+ | 0.19.3+ |
+| 26.1.x | `+26.1.1.jar` | 25+ | 0.19.3+ |
+| 1.21.11 | `+1.21.11.jar` | 21+ | 0.19.3+ |
 
-### Creating a Protected Container
-
-1. Place a chest or barrel
-2. Attach a wall sign to it
-3. On the first line (front or back of the sign), write `[private]` or `[public]` (case-insensitive)
-4. For `[private]`, add usernames on the remaining lines to grant access. For example:
-   ```
-   [private]
-   PlayerName
-   AnotherUser,User2
-   ```
-
-### Sign Format Rules
-
-- `[private]` and `[public]` must be on line 1 only (exact match, case-insensitive)
-- Can be on front OR back of sign
-- Usernames on lines 2-4 of front and back
-- Supports comma-separated names: `Player1, Player2` or `Player1,Player2`
-- Owner automatically has access (don't need to list yourself)
-
-### Managing Access
-
-**Edit existing sign**: Only the owner or admin can edit the controlling protection sign
-
-**Remove protection**: Remove the active protection marker from both sides of the sign
-
-**Break chest**: Owners can break their locked chest directly (auto-removes lock)
-
-### Public containers
-
-- `[public]` lets anyone open the container
-- `[public]` still keeps the container protected from block breaking, explosions, and fire
-- Only the sign owner or an admin can edit or remove a `[public]` sign
-- Extra protection signs placed on an already-protected container stay dormant until the current protection is gone and that sign's owner reactivates it
-
-## Player Commands
-
-### `/lock`
-
-Available to every player:
-
-```
-/lock list
-```
-List all containers you have locked, with their mode and allowed users.
-
-```
-/lock info <x> <y> <z>
-```
-Show details about a lock. Only the lock's owner (or an admin) may view it.
-
-```
-/lock transfer <player> <x> <y> <z>
-```
-Transfer ownership of one of your locks to another (online) player.
-
-## Admin Commands
-
-All commands require admin permission level 3 (configurable).
-
-### `/private_chests` (alias: `/pchests`)
-
-**List all locks:**
-``` 
-/private_chests list
-/private_chests list public
-/private_chests list private
-```
-
-**List locks in area:**
-``` 
-/private_chests list_in_area [radius]
-/private_chests list_in_area [radius] public
-/private_chests list_in_area [radius] private
-```
-Radius in chunks (default: 1 = 2x2 chunks). Max: 10.
-
-**Get lock info:**
-```
-/private_chests info <x> <y> <z>
-```
-Shows owner, allowed users, and timestamps.
-
-**Remove lock:**
-```
-/private_chests unlock <x> <y> <z>
-```
-
-**Cleanup dangling records:**
-```
-/private_chests cleanup
-```
-Removes stale active locks and stale dormant protection-sign records in loaded chunks.
+**To update**, replace the old jar. Locks and settings are kept. When moving a server from Minecraft 1.21.11 to 26.x, use version 1.6.1 or newer: it brings the existing locks along.
 
 ## Configuration
 
-Config file: `config/private-chests.json`
+Settings are in `config/private-chests.json`, which is created on first start. Restart the server after changing it.
 
-```json
-{
-  "floodgatePrefix": ".",
-  "adminPermissionLevel": 3,
-  "listMaxEntries": 50,
-  "listPreviewEntries": 20,
-  "disableProtectionIfOwnerBanned": true,
-  "maxLocksPerPlayer": 0
-}
-```
+| Setting | Default | Meaning |
+|---|---|---|
+| `adminPermissionLevel` | `3` | Permission level (1–4) that bypasses locks and may use the admin commands |
+| `maxLocksPerPlayer` | `0` | How many containers a player may lock; `0` is unlimited. Admins are exempt |
+| `disableProtectionIfOwnerBanned` | `true` | Suspends a player's locks while they are banned |
+| `floodgatePrefix` | `"."` | Prefix of Bedrock player names; must match your Floodgate config |
+| `denialMessageCooldownSeconds` | `3` | Seconds before a player sees the same refusal message again; `0` always shows it |
+| `listMaxEntries` | `50` | `/private_chests list` is shortened when there are more locks than this |
+| `listPreviewEntries` | `20` | How many locks the shortened list shows |
 
-### Options
+Invalid values are reset to their defaults. Settings added by an update are written into your file, and your own values are kept.
 
-- **floodgatePrefix**: Prefix for Bedrock players (default: `.`)
-- **adminPermissionLevel**: Permission level to bypass locks and use commands (1-4, default: 3)
-- **listMaxEntries**: Max locks shown in `/list` before abbreviating (default: 50)
-- **listPreviewEntries**: Number shown when abbreviated (default: 20)
-- **disableProtectionIfOwnerBanned**: Remove protection if owner is banned (default: true)
-- **maxLocksPerPlayer**: Maximum containers a single player may lock, 0 = unlimited (default: 0)
+### Where locks are saved
 
-Invalid values are auto-corrected on startup.
+Locks are part of the world, so world backups include them:
 
-## Bedrock Support
+- Minecraft 26.x: `<world>/dimensions/minecraft/overworld/data/private-chests/private_chests.dat` (covers every dimension)
+- Minecraft 1.21.11: `<world>/data/private_chests.dat`
 
-Fully compatible with Floodgate/Geyser for Bedrock players:
-- Bedrock players can create and use private chests
-- Configure `floodgatePrefix` to match your Floodgate settings
-- Default prefix is `.` (e.g., `.BedrockPlayer`)
+## Good to know
 
-## Technical Details
+- **Access goes by name.** If a listed player renames and someone else takes the old name, that person gets access. Owners are not affected by renames.
+- **Java and Bedrock players with the same name share access.** Listing `Steve` or `.Steve` lets in both.
+- **Underscores and spaces count as the same,** because Bedrock names can contain spaces. `John_Doe` and `John Doe` can't be told apart.
+- **A refused item may seem to vanish.** When you aren't allowed to place a block, it can disappear from your hotbar for a moment. Nothing is lost; switch to that slot to see it again.
 
-- **Server-side only**: No client mod needed
-- **Data persistence**: Locks saved to `world/data/private_chests.dat`
-- **Dimension-aware**: Locks are tracked per dimension; matching coordinates in another dimension are unrelated
-- **Performance**: Packet-level interception and caching
+## Help and contributing
 
-## Known Limitations
+Found a bug? [Open an issue](https://github.com/joelra/private-chests/issues) with your Minecraft and mod versions, the steps to reproduce it, and any server log.
 
-- **Access is granted by username, not UUID.** If a listed player changes their Minecraft name and someone else later claims the old name, that person would match the sign entry. Review allowed-user lists after name changes.
-- **Underscores match spaces.** To support Bedrock names (which may contain spaces), `_` and ` ` are treated as equal when matching sign entries, so `John_Doe` (Java) and `John Doe` (Bedrock) cannot be distinguished.
+To build the mod or send a change, see [CONTRIBUTING.md](CONTRIBUTING.md). What changed in each version is in the [changelog](CHANGELOG.md).
 
-## Known Issues
-
-Due to Minecraft's client-side prediction system, some visual glitches may occur when unauthorized actions are blocked:
-
-### Sign Text Disappearing
-When a player attempts to break someone else's private sign:
-- The sign remains intact (protected on server)
-- The sign text may disappear on the client
-- **Fix**: Left-click or right-click the sign to restore the text display
-- Sign data is always preserved on the server; this is purely visual
-
-### Item "Disappearing" When Placing Blocks
-When attempting to place blocks on/near locked containers:
-- The block placement is denied by the server
-- The item may temporarily disappear from the hotbar
-- **Fix**: Interact with that hotbar slot (switch to it, or move the item)
-- The item is never lost; it's still in your inventory
-
-These are Minecraft client limitations and do not affect functionality or data integrity. I'm sure there's ways to solve this, but it requires further investigations.
-
-## License
-
-This project is licensed under the GNU Lesser General Public License v3.0 - see the [LICENSE](LICENSE) file for details.
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-### Development Setup
-
-The project uses [Stonecutter](https://stonecutter.kikugie.dev/) to build for multiple Minecraft versions from one codebase. Supported targets live in `settings.gradle.kts`; per-version dependencies live in `versions/<version>/gradle.properties`.
-
-1. Clone the repository
-2. Open in IntelliJ IDEA or your preferred IDE
-3. Build every version: `./gradlew build` — jars land in `versions/<version>/build/libs/`
-4. Run tests: `./gradlew test` (unit) and `./gradlew runGametest` (in-world), or per version, e.g. `./gradlew :26.4.1:runGametest`
-5. Start a dev server for the active version: `./gradlew :26.4.1:runServer`
-6. Switch the active version for IDE editing with the `stonecutterSwitchTo...` Gradle tasks (run `Reset active project` before committing)
-
-### Releasing
-
-Releases are published automatically by the [Release workflow](.github/workflows/release.yml) when a `v*` tag is pushed:
-
-1. Bump `mod_version` in `gradle.properties`
-2. Add a matching `## <version>` section to `CHANGELOG.md`
-3. Commit, then tag and push: `git tag v<version> && git push origin v<version>`
-
-CI rebuilds and game-tests every Minecraft version, then creates a GitHub release with that changelog section as the notes and every runtime jar (one per Minecraft version) attached. The workflow fails if the tag doesn't match `mod_version` or the changelog section is missing.
-
-### Reporting Issues
-
-Found a bug? [Open an issue](https://github.com/joelra/private-chests/issues) with:
-- Minecraft version
-- Mod version
-- Steps to reproduce
-- Server logs (if applicable)
-
-## Acknowledgments
-
-Built with:
-- [Fabric](https://fabricmc.net/) - Modding toolchain
-- [Fabric API](https://github.com/FabricMC/fabric) - Essential hooks and API
-
----
-
-**Server admins**: Secure your community's belongings with Private Chests!
+Licensed under the [LGPL-3.0](LICENSE).

@@ -1,0 +1,51 @@
+name: Modrinth
+
+# Runs after each release. Start it by hand to retry, or to preview with a dry run;
+# versions that are already on Modrinth are skipped.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+    secrets:
+      MODRINTH_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v1.6.1
+        type: string
+        required: true
+      dry_run:
+        description: Only show what would be uploaded
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modrinth
+
+jobs:
+  publish:
+    name: Upload to Modrinth
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download the released jars
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release download "$TAG" --pattern "*.jar" --dir dist
+
+      - name: Upload to Modrinth
+        # Results also go to the run's Summary page, in case the log does not load
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: python3 .github/scripts/publish_modrinth.py "${TAG#v}" dist $DRY_RUN
