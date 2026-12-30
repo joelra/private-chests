@@ -113,7 +113,7 @@ def main():
             "project_id": PROJECT_ID,
             "name": f"Private Chests {number}",
             "version_number": number,
-            "changelog": f"{notes}\n\nRequires Java {properties['java_version']}+.",
+            "changelog": notes,
             "version_type": "release",
             "loaders": ["fabric"],
             "game_versions": covered_game_versions(properties["minecraft_range"], releases),

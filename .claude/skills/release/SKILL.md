@@ -52,8 +52,7 @@ Start the section with the **Modrinth notes**, in a comment that does not show o
 ```
 
 Keep these VERY concise: a few bullets condensed from the entry, only what this
-release introduces, no Compatibility block. The same text goes on every jar; the
-Java requirement line is added per jar automatically.
+release introduces, no Compatibility block. The same text goes on every jar.
 
 Show the rewritten entry, Modrinth notes included, to the user and get approval
 before committing.
