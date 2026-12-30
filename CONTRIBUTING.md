@@ -21,7 +21,15 @@ To edit against another Minecraft version in your IDE, use the `stonecutterSwitc
 
 ## Jade, WTHIT, and The One Probe
 
-Support for these overlay mods is in `integration/`. They are only needed to compile and test: a server doesn't need them, and `fabric.mod.json` must not depend on them. The tests in `src/overlaytest` run with the real mods as part of `runGametest`. They are not on the dev server, because The One Probe adds items and would turn away players who don't have it.
+Support for these overlay mods is in `integration/`. They are only needed to compile and test: a server doesn't need them, and `fabric.mod.json` must not depend on them. The tests in `src/overlaytest` run with the real mods as part of `runGametest`. The dev server doesn't have them by default, because The One Probe adds items and would turn away players who don't have it.
+
+To look at locks with a real client, start the dev server with one of them, and install the same mod in your client:
+
+```
+./gradlew :26.4.1:runServer -Poverlay=jade
+```
+
+`wthit` and `theoneprobe` work too. Operators see the contents of every container, so use a player who isn't one.
 
 Their versions are set per Minecraft version in `versions/<version>/gradle.properties`, as version numbers or IDs from Modrinth:
 
@@ -33,7 +41,7 @@ Their versions are set per Minecraft version in `versions/<version>/gradle.prope
 
 **When adding a Minecraft version,** set these for the overlay mods that already support it and leave out the others. Add them in a later release once they are available.
 
-**When updating an overlay mod,** a changed API shows up as a compile error, and changed behavior as a failing test. Two things are not part of the mods' APIs, so check them first: where WTHIT keeps the container's name (`customName`), and the order in which WTHIT asks its plugins for data. Also look at a locked chest with a real client, since the tests only check what the server sends.
+**When updating an overlay mod,** a changed API shows up as a compile error, and changed behavior as a failing test. Two things are not part of the mods' APIs, so check them first: where WTHIT keeps the container's name (`customName`), and the order in which WTHIT asks its plugins for data. Also look at a locked chest with a real client as described above, since the tests only check what the server sends.
 
 ## Releasing
 

@@ -60,6 +60,7 @@ val overlaytest = sourceSets.create("overlaytest") {
 	runtimeClasspath += gametest.runtimeClasspath + gametest.output
 }
 if (legacyMinecraft) {
+	loom.createRemapConfigurations(gametest)
 	loom.createRemapConfigurations(overlaytest)
 }
 
@@ -130,6 +131,15 @@ dependencies {
 	}
 	for (dependency in testedOverlays.flatMap(overlayDependencies::getValue)) {
 		(if (legacyMinecraft) "modOverlaytestImplementation" else "overlaytestImplementation")(dependency)
+	}
+	// With -Poverlay=jade, the dev server has that mod, to look at locks with a real client
+	findProperty("overlay")?.let { overlay ->
+		require(overlay in overlayMods) { "Unknown overlay $overlay, use one of ${overlayMods.keys}" }
+		if (overlay in supportedOverlays) {
+			for (dependency in overlayDependencies.getValue(overlay.toString())) {
+				(if (legacyMinecraft) "modGametestRuntimeOnly" else "gametestRuntimeOnly")(dependency)
+			}
+		}
 	}
 
 	testImplementation("net.fabricmc:fabric-loader-junit:${prop("loader_version")}")
