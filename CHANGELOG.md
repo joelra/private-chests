@@ -4,10 +4,11 @@
 
 <!-- modrinth
 - Locks are no longer lost when a server moves from Minecraft 1.21.11 to 26.x. If you already moved, your old locks come back on the next start
-- Copper golems, crafters, the wither and the ender dragon can no longer get into or destroy locked containers
+- The wither and the ender dragon can no longer destroy locked containers
 - Fixed locks being lost or left behind when chests are extended, half broken, or have a second sign
 - `/private_chests list` no longer freezes the server when there are many locks
 - Clicking a locked chest over and over no longer fills the chat
+- New `blockGolemsAndCrafters` setting to keep copper golems and crafters away from locked containers. It is off by default
 
 Existing configs and locks keep working. Minecraft 26.4.x needs Fabric Loader 0.20.0+.
 -->
@@ -20,8 +21,6 @@ Minecraft 26.x keeps mod data in a different folder and leaves the old lock file
 
 ### Security fixes
 
-- Copper golems no longer take items out of locked chests or put items into them.
-- Crafters can no longer push items into locked containers.
 - The wither and the ender dragon can no longer destroy locked containers or their signs.
 - Modified clients can no longer lock a container through a sign they aren't allowed to edit, such as a waxed one.
 - Players can no longer make the server load far-away chunks with `/lock info` or by breaking blocks.
@@ -38,10 +37,14 @@ Minecraft 26.x keeps mod data in a different folder and leaves the old lock file
 ### Changes
 
 - The same refusal message is shown at most once every 3 seconds, so clicking a locked chest over and over no longer fills the chat. Change this with the new `denialMessageCooldownSeconds` setting; 0 shows every message.
+- New `blockGolemsAndCrafters` setting: set it to `true` to keep copper golems and crafters away from locked containers. It is off by default, because it also blocks the owner's own.
 - Settings added by an update are now written into your existing config file when the server starts. Your own values are kept.
 - `/lock list` and `/private_chests list` no longer load chunks, so they don't freeze the server when there are many locks. Locks from earlier versions are listed as "Container" until someone has been near them.
 - `/lock list` and `/lock info` now show the dimension for locks outside the overworld.
-- Crafters and copper golems are blocked on your own locked containers too, as hoppers and droppers already were.
+
+### Known limitation
+
+- Unless you turn on `blockGolemsAndCrafters`, copper golems and crafters can use locked containers, as before. Minecraft doesn't record who made them, so the mod can't tell yours from someone else's. A golem can carry items out of a locked copper chest, so keep valuables in a normal chest or a barrel.
 
 ### Compatibility notes
 

@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Mixin to block crafters from crafting into locked containers.
+ * Mixin to block crafters from crafting into locked containers,
+ * when {@code blockGolemsAndCrafters} is on.
  */
 @Mixin(CrafterBlock.class)
 public abstract class CrafterBlockMixin {
@@ -23,7 +24,7 @@ public abstract class CrafterBlockMixin {
     @Inject(method = "dispenseFrom", at = @At("HEAD"), cancellable = true)
     private void onDispenseFrom(BlockState state, ServerLevel level, BlockPos pos, CallbackInfo ci) {
         BlockPos targetPos = pos.relative(state.getValue(BlockStateProperties.ORIENTATION).front());
-        if (ProtectionService.isAutomationBlocked(level, targetPos)) {
+        if (ProtectionService.isGolemOrCrafterBlocked(level, targetPos)) {
             ci.cancel();
         }
     }

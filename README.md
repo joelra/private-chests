@@ -31,9 +31,10 @@ It works on chests (including double, trapped, and copper chests) and barrels, i
 | Who can open it | Owner, listed players, admins | Everyone |
 | Who can break it or change its sign | Owner, admins | Owner, admins |
 | Protected from explosions, fire, the wither, and the ender dragon | Yes | Yes |
-| Closed to hoppers, droppers, crafters, and copper golems | Yes | Yes |
+| Closed to hoppers and droppers | Yes | Yes |
 
-- Automation is blocked on your own containers too.
+- Hoppers and droppers are blocked on your own containers too.
+- Copper golems and crafters can use locked containers unless you turn on `blockGolemsAndCrafters`. See [Good to know](#good-to-know).
 - Other players can't put a sign on your locked container or place a chest next to your locked chest.
 - **Admins bypass all locks.** By default that includes server operators, so test with a player who isn't one.
 
@@ -107,6 +108,7 @@ Settings are in `config/private-chests.json`, which is created on first start. R
 | `disableProtectionIfOwnerBanned` | `true` | Suspends a player's locks while they are banned |
 | `floodgatePrefix` | `"."` | Prefix of Bedrock player names; must match your Floodgate config |
 | `denialMessageCooldownSeconds` | `3` | Seconds before a player sees the same refusal message again; `0` always shows it |
+| `blockGolemsAndCrafters` | `false` | Keeps copper golems and crafters away from locked containers, including the owner's own |
 | `listMaxEntries` | `50` | `/private_chests list` is shortened when there are more locks than this |
 | `listPreviewEntries` | `20` | How many locks the shortened list shows |
 
@@ -121,6 +123,7 @@ Locks are part of the world, so world backups include them:
 
 ## Good to know
 
+- **Copper golems and crafters ignore locks by default.** Minecraft doesn't record who made them, so the mod can't tell yours from someone else's. A golem can carry items out of a locked copper chest into an unlocked chest nearby. Keep valuables in a normal chest, which golems only add items to, or a barrel, which they don't use. Admins can set `blockGolemsAndCrafters` to `true` to block them all, but then owners can't use their own on locked containers either.
 - **Access goes by name.** If a listed player renames and someone else takes the old name, that person gets access. Owners are not affected by renames.
 - **Java and Bedrock players with the same name share access.** Listing `Steve` or `.Steve` lets in both.
 - **Underscores and spaces count as the same,** because Bedrock names can contain spaces. `John_Doe` and `John Doe` can't be told apart.

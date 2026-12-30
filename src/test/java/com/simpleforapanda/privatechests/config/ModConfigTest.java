@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModConfigTest {
@@ -29,6 +30,7 @@ class ModConfigTest {
 
         assertEquals(3, config.getAdminPermissionLevel());
         assertEquals(0, config.getMaxLocksPerPlayer());
+        assertFalse(config.isBlockGolemsAndCrafters());
         assertTrue(Files.exists(configFile()));
     }
 
@@ -42,7 +44,8 @@ class ModConfigTest {
               "listPreviewEntries": 5,
               "disableProtectionIfOwnerBanned": false,
               "maxLocksPerPlayer": 7,
-              "denialMessageCooldownSeconds": 10
+              "denialMessageCooldownSeconds": 10,
+              "blockGolemsAndCrafters": true
             }
             """);
 
@@ -55,6 +58,7 @@ class ModConfigTest {
         assertEquals(false, config.isDisableProtectionIfOwnerBanned());
         assertEquals(7, config.getMaxLocksPerPlayer());
         assertEquals(10, config.getDenialMessageCooldownSeconds());
+        assertTrue(config.isBlockGolemsAndCrafters());
     }
 
     @Test
@@ -152,7 +156,8 @@ class ModConfigTest {
               "disableProtectionIfOwnerBanned": true,
               "maxLocksPerPlayer": 7,
               "note": "keep me",
-              "denialMessageCooldownSeconds": 3
+              "denialMessageCooldownSeconds": 3,
+              "blockGolemsAndCrafters": false
             }""", Files.readString(configFile()));
     }
 

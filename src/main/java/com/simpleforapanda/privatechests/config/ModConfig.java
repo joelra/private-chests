@@ -36,6 +36,9 @@ public class ModConfig {
     // Seconds before the same "you can't do that" message is shown to a player again (0 = always show)
     public int denialMessageCooldownSeconds = 3;
 
+    // Keep copper golems and crafters away from locked containers, including their owner's own
+    public boolean blockGolemsAndCrafters = false;
+
     /**
      * Load the configuration from file, or create default if it doesn't exist.
      */
@@ -176,5 +179,9 @@ public class ModConfig {
 
     public int getDenialMessageCooldownSeconds() {
         return denialMessageCooldownSeconds;
+    }
+
+    public boolean isBlockGolemsAndCrafters() {
+        return blockGolemsAndCrafters;
     }
 }

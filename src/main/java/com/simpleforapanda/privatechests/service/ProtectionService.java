@@ -1,5 +1,6 @@
 package com.simpleforapanda.privatechests.service;
 
+import com.simpleforapanda.privatechests.PrivateChests;
 import com.simpleforapanda.privatechests.util.ContainerUtils;
 import com.simpleforapanda.privatechests.util.SignUtils;
 import net.minecraft.core.BlockPos;
@@ -32,10 +33,19 @@ public final class ProtectionService {
         return false;
     }
 
-    /** Whether hoppers, droppers, crafters and copper golems must not touch the container at {@code pos}. */
+    /** Whether hoppers and droppers must not touch the container at {@code pos}. */
     public static boolean isAutomationBlocked(Level level, BlockPos pos) {
         return level instanceof ServerLevel serverLevel
             && ContainerUtils.isLockableContainer(level.getBlockState(pos))
             && LockService.findEnforcedLock(serverLevel, pos).isPresent();
+    }
+
+    /**
+     * Whether copper golems and crafters must not touch the container at {@code pos}.
+     * The game does not record who made them, so blocking them also blocks the owner's
+     * own. That is why it is up to the server admin.
+     */
+    public static boolean isGolemOrCrafterBlocked(Level level, BlockPos pos) {
+        return PrivateChests.getConfig().isBlockGolemsAndCrafters() && isAutomationBlocked(level, pos);
     }
 }

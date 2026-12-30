@@ -9,7 +9,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Mixin to keep copper golems from taking items out of, or putting items into, locked chests.
+ * Mixin to keep copper golems from taking items out of, or putting items into, locked chests,
+ * when {@code blockGolemsAndCrafters} is on.
  */
 @Mixin(TransportItemsBetweenContainers.class)
 public abstract class CopperGolemTransportMixin {
@@ -23,7 +24,7 @@ public abstract class CopperGolemTransportMixin {
         CallbackInfoReturnable<Boolean> cir
     ) {
         Level level = target.blockEntity().getLevel();
-        if (level != null && ProtectionService.isAutomationBlocked(level, target.pos())) {
+        if (level != null && ProtectionService.isGolemOrCrafterBlocked(level, target.pos())) {
             cir.setReturnValue(true);
         }
     }
@@ -37,7 +38,7 @@ public abstract class CopperGolemTransportMixin {
         TransportItemsBetweenContainers.TransportItemTarget target,
         CallbackInfoReturnable<Boolean> cir
     ) {
-        if (ProtectionService.isAutomationBlocked(level, target.pos())) {
+        if (ProtectionService.isGolemOrCrafterBlocked(level, target.pos())) {
             cir.setReturnValue(true);
         }
     }

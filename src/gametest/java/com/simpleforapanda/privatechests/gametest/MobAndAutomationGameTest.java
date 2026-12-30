@@ -1,5 +1,6 @@
 package com.simpleforapanda.privatechests.gametest;
 
+import com.simpleforapanda.privatechests.PrivateChests;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.FrontAndTop;
@@ -28,6 +29,9 @@ import static com.simpleforapanda.privatechests.gametest.GameTestFixtures.lockDi
 /**
  * In-world tests for mobs and machines that used to get at locked containers. Each
  * has an unlocked control, proving the mob or machine really did its thing.
+ *
+ * <p>Tests that turn golem and crafter blocking on have their own environment, because
+ * the setting is shared and tests with the same environment run at the same time.
  */
 public class MobAndAutomationGameTest {
 
@@ -55,7 +59,41 @@ public class MobAndAutomationGameTest {
     }
 
     @GameTest(maxTicks = 1200)
-    public void copperGolemLeavesLockedChestsAlone(GameTestHelper helper) {
+    public void copperGolemCanUseLockedChestsByDefault(GameTestHelper helper) {
+        PrivateChests.getConfig().blockGolemsAndCrafters = false;
+        buildPen(helper);
+        BlockPos source = new BlockPos(3, 1, 3);
+        BlockPos target = new BlockPos(5, 1, 3);
+        helper.setBlock(source, BuiltInRegistries.BLOCK.getValue(Identifier.parse("minecraft:copper_chest")));
+        helper.setBlock(target, Blocks.CHEST);
+        chest(helper, source).setItem(0, new ItemStack(Items.DIAMOND, 16));
+        lockDirectly(helper, source, ABSENT_OWNER, "X");
+        lockDirectly(helper, target, ABSENT_OWNER, "X");
+
+        helper.spawn(entityType("copper_golem"), new BlockPos(4, 1, 4));
+
+        helper.succeedWhen(() -> helper.assertTrue(chest(helper, target).getItem(0).is(Items.DIAMOND),
+            "The copper golem should have moved the diamonds"));
+    }
+
+    @GameTest(maxTicks = 100)
+    public void crafterCanInsertIntoLockedChestByDefault(GameTestHelper helper) {
+        PrivateChests.getConfig().blockGolemsAndCrafters = false;
+        BlockPos lockedChest = new BlockPos(2, 1, 2);
+        helper.setBlock(lockedChest, Blocks.CHEST);
+        helper.setBlock(lockedChest.west(), Blocks.CRAFTER.defaultBlockState()
+            .setValue(BlockStateProperties.ORIENTATION, FrontAndTop.EAST_UP));
+        helper.getBlockEntity(lockedChest.west(), CrafterBlockEntity.class).setItem(0, new ItemStack(Items.OAK_LOG));
+        lockDirectly(helper, lockedChest, ABSENT_OWNER, "X");
+        helper.pulseRedstone(lockedChest.west().above(), 4);
+
+        helper.succeedWhen(() -> helper.assertTrue(!chest(helper, lockedChest).isEmpty(),
+            "The crafter should have filled the locked chest"));
+    }
+
+    @GameTest(environment = "private-chests-gametest:golems_and_crafters_blocked", maxTicks = 1200)
+    public void copperGolemLeavesLockedChestsAloneWhenBlocked(GameTestHelper helper) {
+        PrivateChests.getConfig().blockGolemsAndCrafters = true;
         buildPen(helper);
         Block copperChest = BuiltInRegistries.BLOCK.getValue(Identifier.parse("minecraft:copper_chest"));
         BlockPos lockedSource = new BlockPos(3, 1, 3);
@@ -85,8 +123,9 @@ public class MobAndAutomationGameTest {
         });
     }
 
-    @GameTest(maxTicks = 100)
-    public void crafterCannotInsertIntoLockedChest(GameTestHelper helper) {
+    @GameTest(environment = "private-chests-gametest:golems_and_crafters_blocked", maxTicks = 100)
+    public void crafterCannotInsertIntoLockedChestWhenBlocked(GameTestHelper helper) {
+        PrivateChests.getConfig().blockGolemsAndCrafters = true;
         BlockPos lockedChest = new BlockPos(2, 1, 2);
         BlockPos openChest = new BlockPos(2, 1, 5);
         for (BlockPos chestRel : new BlockPos[]{lockedChest, openChest}) {
