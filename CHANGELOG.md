@@ -2,6 +2,16 @@
 
 ## 1.6.1 (unreleased)
 
+<!-- modrinth
+- Locks are no longer lost when a server moves from Minecraft 1.21.11 to 26.x. Servers that already upgraded get their old locks back automatically
+- Locked containers are now also protected from copper golems, crafters, the wither, and the ender dragon
+- Fixed several ways a lock could be lost, bypassed, or left behind, such as when extending or breaking double chests
+- `/private_chests list` no longer freezes the server when there are many locks
+- Refusal messages no longer fill the chat (new setting `denialMessageCooldownSeconds`)
+
+Existing configs and locks keep working. Minecraft 26.4.x needs Fabric Loader 0.20.0+.
+-->
+
 If you moved a server from Minecraft 1.21.11 to 26.x, install this update: it brings back the locks that went missing. It also closes several ways around a lock.
 
 ### Security fixes

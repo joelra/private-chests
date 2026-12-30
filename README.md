@@ -236,7 +236,7 @@ Releases are published automatically by the [Release workflow](.github/workflows
 2. Add a matching `## <version>` section to `CHANGELOG.md`
 3. Commit, then tag and push: `git tag v<version> && git push origin v<version>`
 
-CI rebuilds and game-tests every Minecraft version, then creates a GitHub release with that changelog section as the notes and every runtime jar (one per Minecraft version) attached. The workflow fails if the tag doesn't match `mod_version` or the changelog section is missing.
+CI rebuilds and game-tests every Minecraft version, then creates a GitHub release with that changelog section as the notes and every runtime jar (one per Minecraft version) attached. It then uploads the same jars to [Modrinth](https://modrinth.com/mod/private-chests), using the short notes from the `<!-- modrinth ... -->` comment in the changelog section, or the whole section if there is none. This needs the `MODRINTH_TOKEN` repository secret, a Modrinth token that may create versions. If only the upload fails, run the [Modrinth workflow](.github/workflows/modrinth.yml) by hand with the release tag; versions already uploaded are skipped. It can also do a dry run. The workflow fails if the tag doesn't match `mod_version` or the changelog section is missing.
 
 ### Reporting Issues
 
