@@ -10,8 +10,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import static com.simpleforapanda.privatechests.gametest.GameTestFixtures.ABSENT_OWNER;
 import static com.simpleforapanda.privatechests.gametest.GameTestFixtures.lockDirectly;
@@ -122,11 +123,19 @@ public class MobAndAutomationGameTest {
         lockDirectly(helper, locked, ABSENT_OWNER, "X");
 
         ServerLevel level = helper.getLevel();
-        LivingEntity wither = (LivingEntity) (Entity) helper.spawn(entityType("wither"), center);
+        WitherBoss wither = (WitherBoss) (Entity) helper.spawn(entityType("wither"), center);
         // Withers smash all blocks around them, in one go, about a second after being hurt
         wither.hurtServer(level, level.damageSources().generic(), 1.0F);
 
+        Vec3 start = wither.position();
         helper.onEachTick(() -> {
+            // Left alone it wanders off before smashing, or shoots at mobs in other tests
+            wither.setPos(start);
+            wither.setDeltaMovement(Vec3.ZERO);
+            wither.setTarget(null);
+            wither.setAlternativeTarget(1, 0);
+            wither.setAlternativeTarget(2, 0);
+
             if (isAir(helper, locked) || isAir(helper, locked.north())) {
                 wither.discard();
                 helper.fail("The wither broke a locked barrel or its sign");
