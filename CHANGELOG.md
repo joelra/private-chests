@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 (unreleased)
+
+### Fixes
+
+- **Locks are no longer lost when a server moves from Minecraft 1.21.11 to 26.x.** Minecraft 26.x keeps mod data in a different folder and does not bring the old lock file along, so every chest came up unlocked. Locks are now carried over automatically the first time the server starts, including on servers that already upgraded: the old locks come back, and any locks made since the upgrade are kept.
+
 ## 1.6.0 — 2026-12-28
 
 - Added support for Minecraft 26.4 and 26.4.1, with one jar for both.

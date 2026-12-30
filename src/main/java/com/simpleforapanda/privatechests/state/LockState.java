@@ -38,6 +38,7 @@ public class LockState extends SavedData {
     private final Map<GlobalPos, LockRecord> locksByPosition = new HashMap<>();
     private final Map<UUID, Set<LockRecord>> locksByOwner = new HashMap<>();
     private final Map<GlobalPos, DormantSignRecord> dormantSignsByPosition = new HashMap<>();
+    private boolean legacyImported;
 
     public LockState() {
         super();
@@ -115,6 +116,7 @@ public class LockState extends SavedData {
             }
         });
 
+        state.legacyImported = tag.getBoolean("LegacyImported").orElse(false);
         return state;
     }
 
@@ -133,6 +135,9 @@ public class LockState extends SavedData {
 
         tag.put("Locks", lockList);
         tag.put("DormantSigns", dormantSignList);
+        if (legacyImported) {
+            tag.putBoolean("LegacyImported", true);
+        }
         return tag;
     }
 
@@ -144,6 +149,31 @@ public class LockState extends SavedData {
     public void removeLock(LockRecord record) {
         unindexRecord(record);
         setDirty();
+    }
+
+    boolean isLegacyImported() {
+        return legacyImported;
+    }
+
+    /**
+     * Adds every record from an older save, except where this state already has a
+     * lock on the container: locks made since the upgrade win.
+     *
+     * @return the number of locks added
+     */
+    int mergeLegacy(LockState legacy) {
+        int added = 0;
+        for (LockRecord record : legacy.getAllLocks()) {
+            if (getLock(record.getDimension(), record.getContainerPositions()).isEmpty()) {
+                indexRecord(record);
+                added++;
+            }
+        }
+        legacy.dormantSignsByPosition.forEach(dormantSignsByPosition::putIfAbsent);
+
+        legacyImported = true;
+        setDirty();
+        return added;
     }
 
     public void addDormantSign(DormantSignRecord record) {
