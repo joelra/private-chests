@@ -33,16 +33,14 @@ public class AccessControlService {
         }
 
         LockRecord lock = enforcedLock.get();
-        if (lock.getAccessMode().isPublic() || canManage(player, lock)) {
-            return AccessResult.allow();
-        }
-
         String name = player.getName().getString();
         String floodgatePrefix = PrivateChests.getConfig().getFloodgatePrefix();
-        if (lock.isUserAllowed(player.getUUID(), name, floodgatePrefix)) {
-            LockRecord withPlayer = lock.withKnownPlayer(player.getUUID(), name, floodgatePrefix);
-            if (withPlayer != lock) {
-                LockState.get(serverLevel.getServer()).replaceLock(lock, withPlayer);
+        if (canOpen(player, lock)) {
+            if (!canManage(player, lock) && isListed(player, lock)) {
+                LockRecord withPlayer = lock.withKnownPlayer(player.getUUID(), name, floodgatePrefix);
+                if (withPlayer != lock) {
+                    LockState.get(serverLevel.getServer()).replaceLock(lock, withPlayer);
+                }
             }
             return AccessResult.allow();
         }
@@ -62,6 +60,16 @@ public class AccessControlService {
             lock = lock.withKnownPlayer(player.getUUID(), player.getName().getString(), floodgatePrefix);
         }
         return lock;
+    }
+
+    /** Whether the lock lets the player in. Only looks, so unlike opening it never ties a name to an account. */
+    public static boolean canOpen(ServerPlayer player, LockRecord lock) {
+        return lock.getAccessMode().isPublic() || canManage(player, lock) || isListed(player, lock);
+    }
+
+    /** Whether the player is one of those the owner gave access. */
+    public static boolean isListed(ServerPlayer player, LockRecord lock) {
+        return lock.isUserAllowed(player.getUUID(), player.getName().getString(), PrivateChests.getConfig().getFloodgatePrefix());
     }
 
     /** Whether the player may edit, extend, transfer or remove this lock. */

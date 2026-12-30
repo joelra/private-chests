@@ -79,6 +79,13 @@ These need permission level 3 by default. `/pchests` is a shorter alias for `/pr
 | `/private_chests unlock_player <player>` | Removes all locks of a player, who may be offline |
 | `/private_chests cleanup` | Removes leftover records of signs that no longer exist, in loaded chunks |
 
+## Jade, WTHIT, and The One Probe
+
+If one of these mods is on both the server and a player's client, looking at a locked container shows whose it is, such as "Locked by Alex" or "Public, owned by Alex". Players who can't open the container don't see what is inside.
+
+- None of them is required, and Private Chests doesn't ask for a specific version, so you can update them freely. If an update changes something this relies on, the lock info or the hiding of contents can stop working for that mod until Private Chests is updated. The locks themselves are not affected.
+- The One Probe has no Fabric version for Minecraft 1.21.11.
+
 ## Installation
 
 You need [Fabric Loader](https://fabricmc.net/use/server/) and [Fabric API](https://modrinth.com/mod/fabric-api).
