@@ -5,11 +5,18 @@ pluginManagement {
         gradlePluginPortal()
         maven("https://maven.kikugie.dev/releases") { name = "KikuGie" }
     }
+
+    // build.gradle.kts applies one of these per Minecraft version
+    val loomVersion = providers.gradleProperty("loom_version").get()
+    plugins {
+        id("net.fabricmc.fabric-loom") version loomVersion
+        id("net.fabricmc.fabric-loom-remap") version loomVersion
+    }
 }
 
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-    id("dev.kikugie.stonecutter") version "0.9.7"
+    id("dev.kikugie.stonecutter") version "0.10.2"
 }
 
 rootProject.name = "private-chests"
