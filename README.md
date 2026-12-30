@@ -196,14 +196,7 @@ Fully compatible with Floodgate/Geyser for Bedrock players:
 
 ## Known Issues
 
-Due to Minecraft's client-side prediction system, some visual glitches may occur when unauthorized actions are blocked:
-
-### Sign Text Disappearing
-When a player attempts to break someone else's private sign:
-- The sign remains intact (protected on server)
-- The sign text may disappear on the client
-- **Fix**: Left-click or right-click the sign to restore the text display
-- Sign data is always preserved on the server; this is purely visual
+Due to Minecraft's client-side prediction system, a visual glitch may occur when an unauthorized action is blocked:
 
 ### Item "Disappearing" When Placing Blocks
 When attempting to place blocks on/near locked containers:
@@ -212,7 +205,7 @@ When attempting to place blocks on/near locked containers:
 - **Fix**: Interact with that hotbar slot (switch to it, or move the item)
 - The item is never lost; it's still in your inventory
 
-These are Minecraft client limitations and do not affect functionality or data integrity. I'm sure there's ways to solve this, but it requires further investigations.
+This is a Minecraft client limitation and does not affect functionality or data integrity. I'm sure there's a way to solve this, but it requires further investigation.
 
 ## License
 
