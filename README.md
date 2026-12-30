@@ -126,7 +126,8 @@ Locks are part of the world, so world backups include them:
 - **Copper golems and crafters ignore locks by default.** Minecraft doesn't record who made them, so the mod can't tell yours from someone else's. A golem can carry items out of a locked copper chest into an unlocked chest nearby. Keep valuables in a normal chest, which golems only add items to, or a barrel, which they don't use. Admins can set `blockGolemsAndCrafters` to `true` to block them all, but then owners can't use their own on locked containers either.
 - **Names on signs stay with the player.** The mod remembers which account a listed name belongs to, from the moment you write the sign if they are online, or else from the first time they open the container. They keep access if they rename, and whoever takes the old name is refused.
 - **Until then, anyone with that name gets in.** The same goes for servers in offline mode, where players have nothing but their name.
-- **To give a name to a different account,** remove it from the sign, save, and add it again. This is also needed when a listed Bedrock player links a Java account. If an owner links one, an admin has to transfer their locks to them.
+- **To give a name to a different account,** remove it from the sign, save, and add it again.
+- **Linking a Bedrock account to a Java account changes who the server sees.** If a listed player does this, put their Java name on the sign. If an owner does, an admin has to transfer their locks to them.
 - **Java and Bedrock players with the same name share access.** Listing `Steve` or `.Steve` lets in both.
 - **Underscores and spaces count as the same,** because Bedrock names can contain spaces. `John_Doe` and `John Doe` can't be told apart.
 - **A refused item may seem to vanish.** When you aren't allowed to place a block, it can disappear from your hotbar for a moment. Nothing is lost; switch to that slot to see it again.

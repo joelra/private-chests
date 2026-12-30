@@ -1,26 +1,36 @@
 # Changelog
 
-## 1.7.0 (unreleased)
+## 1.7.0 — 2026-12-30
 
 <!-- modrinth
 - Names on signs now stay with the player: someone who renames keeps access, and whoever takes the old name doesn't get in
 
-Works with existing signs, configs and locks.
+Existing signs, configs and locks keep working.
 -->
 
 ### Names on signs now stay with the player
 
-Signs still list players by name, but the mod now remembers which account each name belongs to. It learns this when you write the sign, if the player is online, or else the first time they open the container.
+You still write player names on the sign, but the mod now remembers which account each name belongs to. It learns this when you write the sign if the player is online, or else the first time they open the container.
 
 - A listed player who changes their name keeps access.
-- Someone who takes over a listed player's old name is refused.
-- To give a name to a different account, remove it from the sign and save, then add it again. This is also needed after a Bedrock player links a Java account.
+- Someone who takes over a listed player's old name is refused, with a message that says why.
+- To give a name to a different account, remove it from the sign and save, then add it again.
 
-You don't have to change any signs. On servers in offline mode, access still goes by name only.
+### Good to know
+
+- Until a listed player has been seen, anyone with that name can get in, as before. If someone else has already taken over a name on your sign, remove that name.
+- On servers in offline mode, access still goes by name.
 
 ### Compatibility notes
 
-- Existing configs and locks keep working. If you go back to an older version, access goes by name again.
+- Existing configs and locks keep working, and you don't have to change any signs. If you go back to an older version, access goes by name again.
+- Install the jar that matches your server:
+  - `private-chests-1.7.0+1.21.11.jar`: Minecraft 1.21.11, Java 21+
+  - `private-chests-1.7.0+26.1.1.jar`: Minecraft 26.1.x, Java 25+
+  - `private-chests-1.7.0+26.2.jar`: Minecraft 26.2, Java 25+
+  - `private-chests-1.7.0+26.3.jar`: Minecraft 26.3, Java 25+
+  - `private-chests-1.7.0+26.4.1.jar`: Minecraft 26.4.x, Java 25+
+- Requires Fabric API and Fabric Loader 0.19.3+, or 0.20.0+ on Minecraft 26.4.x. Players don't need to install anything.
 
 ## 1.6.1 — 2026-12-30
 
