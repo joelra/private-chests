@@ -41,7 +41,8 @@ class ModConfigTest {
               "listMaxEntries": 10,
               "listPreviewEntries": 5,
               "disableProtectionIfOwnerBanned": false,
-              "maxLocksPerPlayer": 7
+              "maxLocksPerPlayer": 7,
+              "denialMessageCooldownSeconds": 10
             }
             """);
 
@@ -53,6 +54,7 @@ class ModConfigTest {
         assertEquals(5, config.getListPreviewEntries());
         assertEquals(false, config.isDisableProtectionIfOwnerBanned());
         assertEquals(7, config.getMaxLocksPerPlayer());
+        assertEquals(10, config.getDenialMessageCooldownSeconds());
     }
 
     @Test
@@ -90,7 +92,8 @@ class ModConfigTest {
               "adminPermissionLevel": 9,
               "listMaxEntries": -1,
               "listPreviewEntries": 0,
-              "maxLocksPerPlayer": -5
+              "maxLocksPerPlayer": -5,
+              "denialMessageCooldownSeconds": -1
             }
             """);
 
@@ -100,6 +103,7 @@ class ModConfigTest {
         assertEquals(50, config.getListMaxEntries());
         assertEquals(20, config.getListPreviewEntries());
         assertEquals(0, config.getMaxLocksPerPlayer());
+        assertEquals(3, config.getDenialMessageCooldownSeconds());
     }
 
     @Test
@@ -120,5 +124,55 @@ class ModConfigTest {
 
         String saved = Files.readString(configFile());
         assertTrue(saved.contains("\"adminPermissionLevel\": 3"));
+    }
+
+    @Test
+    void settingsAddedInAnUpdateAreWrittenToAnExistingFile() throws IOException {
+        // A complete 1.6.0 file, with one changed value and one entry the mod does not know
+        writeConfig("""
+            {
+              "floodgatePrefix": "*",
+              "adminPermissionLevel": 3,
+              "listMaxEntries": 50,
+              "listPreviewEntries": 20,
+              "disableProtectionIfOwnerBanned": true,
+              "maxLocksPerPlayer": 7,
+              "note": "keep me"
+            }
+            """);
+
+        ModConfig.load(configDir);
+
+        assertEquals("""
+            {
+              "floodgatePrefix": "*",
+              "adminPermissionLevel": 3,
+              "listMaxEntries": 50,
+              "listPreviewEntries": 20,
+              "disableProtectionIfOwnerBanned": true,
+              "maxLocksPerPlayer": 7,
+              "note": "keep me",
+              "denialMessageCooldownSeconds": 3
+            }""", Files.readString(configFile()));
+    }
+
+    @Test
+    void completeFileIsNotRewritten() throws IOException {
+        ModConfig.load(configDir);
+        String handEdited = Files.readString(configFile()).replace("  ", "\t");
+        writeConfig(handEdited);
+
+        ModConfig.load(configDir);
+
+        assertEquals(handEdited, Files.readString(configFile()));
+    }
+
+    @Test
+    void malformedFileIsLeftForTheAdminToFix() throws IOException {
+        writeConfig("{ this is not json");
+
+        ModConfig.load(configDir);
+
+        assertEquals("{ this is not json", Files.readString(configFile()));
     }
 }

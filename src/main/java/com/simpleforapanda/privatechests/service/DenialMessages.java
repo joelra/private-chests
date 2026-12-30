@@ -1,5 +1,6 @@
 package com.simpleforapanda.privatechests.service;
 
+import com.simpleforapanda.privatechests.PrivateChests;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -14,8 +15,6 @@ import java.util.concurrent.TimeUnit;
  * message is always shown right away.
  */
 public final class DenialMessages {
-    static final long COOLDOWN_NANOS = TimeUnit.SECONDS.toNanos(3);
-
     private static final DenialMessages INSTANCE = new DenialMessages();
 
     private record Key(UUID player, String message) {
@@ -27,14 +26,15 @@ public final class DenialMessages {
     }
 
     public static void send(ServerPlayer player, String message) {
-        if (INSTANCE.shouldShow(player.getUUID(), message, System.nanoTime())) {
+        long cooldownNanos = TimeUnit.SECONDS.toNanos(PrivateChests.getConfig().getDenialMessageCooldownSeconds());
+        if (INSTANCE.shouldShow(player.getUUID(), message, System.nanoTime(), cooldownNanos)) {
             player.sendSystemMessage(Component.literal(message));
         }
     }
 
-    boolean shouldShow(UUID player, String message, long now) {
+    boolean shouldShow(UUID player, String message, long now, long cooldownNanos) {
         // Dropping everything that has run out also keeps the map from growing
-        lastShown.values().removeIf(shownAt -> now - shownAt >= COOLDOWN_NANOS);
+        lastShown.values().removeIf(shownAt -> now - shownAt >= cooldownNanos);
         return lastShown.putIfAbsent(new Key(player, message), now) == null;
     }
 }

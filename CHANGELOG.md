@@ -24,7 +24,8 @@ If you moved a server from Minecraft 1.21.11 to 26.x, install this update: it br
 
 ### Changes
 
-- Repeatedly clicking, editing, or breaking something you have no access to no longer fills your chat: the same message is shown at most once every 3 seconds.
+- Repeatedly clicking, editing, or breaking something you have no access to no longer fills your chat: the same message is shown at most once every 3 seconds. Change the delay with the new `denialMessageCooldownSeconds` setting, or set it to 0 to show every message.
+- New settings are now added to your existing config file automatically when the server starts. Your own values are kept.
 - `/lock list` and `/private_chests list` no longer load chunks, so they no longer freeze the server when there are many locks. A lock from an earlier version is listed as "Container" until someone has been near it.
 - `/lock list` and `/lock info` now show the dimension for locks outside the overworld.
 - Hoppers, droppers, crafters, and copper golems are blocked for everyone's locks, including your own: automation cannot tell who built it.
@@ -38,7 +39,7 @@ If you moved a server from Minecraft 1.21.11 to 26.x, install this update: it br
   - `private-chests-1.6.1+26.3.jar` — Minecraft 26.3, Java 25+
   - `private-chests-1.6.1+26.4.1.jar` — Minecraft 26.4.x, Java 25+
 - Requires Fabric API and Fabric Loader 0.19.3+, or 0.20.0+ on Minecraft 26.4.x. Server-side only — players do not need to install anything.
-- Existing configs work unchanged.
+- Existing configs keep working; the new setting is added on first start.
 
 ## 1.6.0 — 2026-12-28
 

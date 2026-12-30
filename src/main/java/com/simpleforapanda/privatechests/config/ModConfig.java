@@ -2,6 +2,7 @@ package com.simpleforapanda.privatechests.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
 import com.simpleforapanda.privatechests.PrivateChests;
 
 import java.io.IOException;
@@ -32,22 +33,33 @@ public class ModConfig {
     // Maximum number of containers a single player may lock (0 = unlimited)
     public int maxLocksPerPlayer = 0;
 
+    // Seconds before the same "you can't do that" message is shown to a player again (0 = always show)
+    public int denialMessageCooldownSeconds = 3;
+
     /**
      * Load the configuration from file, or create default if it doesn't exist.
      */
     public static ModConfig load(Path configPath) {
         Path configFile = configPath.resolve("private-chests.json");
         ModConfig config;
+        JsonObject savedSettings = new JsonObject();
+        boolean needsSave = false;
 
         if (Files.exists(configFile)) {
             try {
                 String json = Files.readString(configFile);
-                config = GSON.fromJson(json, ModConfig.class);
+                JsonObject parsed = GSON.fromJson(json, JsonObject.class);
+                config = GSON.fromJson(parsed, ModConfig.class);
                 if (config == null) {
                     PrivateChests.LOGGER.warn("Configuration file {} is empty, using defaults", configFile);
                     config = new ModConfig();
                 } else {
                     PrivateChests.LOGGER.info("Loaded configuration from {}", configFile);
+                    savedSettings = parsed;
+                    if (!parsed.keySet().containsAll(GSON.toJsonTree(new ModConfig()).getAsJsonObject().keySet())) {
+                        PrivateChests.LOGGER.info("Adding settings that are new since the configuration was saved");
+                        needsSave = true;
+                    }
                 }
             } catch (Exception e) {
                 PrivateChests.LOGGER.error("Failed to load configuration, using defaults", e);
@@ -56,13 +68,17 @@ public class ModConfig {
         } else {
             PrivateChests.LOGGER.info("Configuration file not found, creating default at {}", configFile);
             config = new ModConfig();
-            config.save(configPath);
+            needsSave = true;
         }
 
         // Validate and fix invalid values
         if (config.validate()) {
             PrivateChests.LOGGER.info("Configuration had invalid values, saving corrected version");
-            config.save(configPath);
+            needsSave = true;
+        }
+
+        if (needsSave) {
+            config.save(configPath, savedSettings);
         }
 
         return config;
@@ -106,17 +122,26 @@ public class ModConfig {
             needsSave = true;
         }
 
+        if (denialMessageCooldownSeconds < 0) {
+            PrivateChests.LOGGER.warn("Invalid denialMessageCooldownSeconds ({}), must be >= 0. Using default: 3", denialMessageCooldownSeconds);
+            denialMessageCooldownSeconds = 3;
+            needsSave = true;
+        }
+
         return needsSave;
     }
 
     /**
-     * Save the configuration to file.
+     * Save the configuration to file, on top of what the file already held so that
+     * entries this version does not know are kept.
      */
-    public void save(Path configPath) {
+    private void save(Path configPath, JsonObject savedSettings) {
         Path configFile = configPath.resolve("private-chests.json");
 
         try {
-            String json = GSON.toJson(this);
+            GSON.toJsonTree(this).getAsJsonObject().entrySet()
+                .forEach(setting -> savedSettings.add(setting.getKey(), setting.getValue()));
+            String json = GSON.toJson(savedSettings);
             Files.createDirectories(configPath);
             Files.writeString(configFile, json);
             PrivateChests.LOGGER.info("Saved configuration to {}", configFile);
@@ -147,5 +172,9 @@ public class ModConfig {
 
     public int getMaxLocksPerPlayer() {
         return maxLocksPerPlayer;
+    }
+
+    public int getDenialMessageCooldownSeconds() {
+        return denialMessageCooldownSeconds;
     }
 }

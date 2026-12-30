@@ -156,7 +156,8 @@ Config file: `config/private-chests.json`
   "listMaxEntries": 50,
   "listPreviewEntries": 20,
   "disableProtectionIfOwnerBanned": true,
-  "maxLocksPerPlayer": 0
+  "maxLocksPerPlayer": 0,
+  "denialMessageCooldownSeconds": 3
 }
 ```
 
@@ -168,8 +169,9 @@ Config file: `config/private-chests.json`
 - **listPreviewEntries**: Number shown when abbreviated (default: 20)
 - **disableProtectionIfOwnerBanned**: Remove protection if owner is banned (default: true)
 - **maxLocksPerPlayer**: Maximum containers a single player may lock, 0 = unlimited (default: 0)
+- **denialMessageCooldownSeconds**: Seconds before a player is shown the same refusal message again, e.g. when repeatedly clicking a locked chest; 0 = show it every time (default: 3)
 
-Invalid values are auto-corrected on startup.
+The file is read when the server starts, so restart after changing it. Invalid values are auto-corrected, and settings added by an update are written into your existing file with their default values; your own values are kept.
 
 ## Bedrock Support
 
