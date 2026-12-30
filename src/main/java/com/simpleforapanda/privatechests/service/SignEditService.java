@@ -39,6 +39,10 @@ public class SignEditService {
             player.sendSystemMessage(Component.literal(message));
         }
 
+        void refuse(String reason) {
+            DenialMessages.send(player, reason);
+        }
+
         Set<String> allowedUsers(String ownerName) {
             if (mode.isEmpty() || mode.get().isPublic()) {
                 return Collections.emptySet();
@@ -70,9 +74,7 @@ public class SignEditService {
         Optional<AccessMode> editedMode = SignUtils.getAccessMode(newLines);
         Optional<AccessMode> otherMode = SignUtils.getAccessMode(signEntity, !isFrontText);
         if (areMixed(editedMode, otherMode)) {
-            player.sendSystemMessage(Component.literal(
-                "A sign cannot mix [private] and [public] markers across its two sides."
-            ));
+            DenialMessages.send(player, "A sign cannot mix [private] and [public] markers across its two sides.");
             return false;
         }
 
@@ -125,7 +127,7 @@ public class SignEditService {
     private static boolean handleAdditionalSign(SignContext sign, LockRecord existingLock, Optional<DormantSignRecord> dormantSign) {
         ServerPlayer player = sign.player();
         if ((sign.mode().isPresent() || dormantSign.isPresent()) && !AccessControlService.canManage(player, existingLock)) {
-            sign.tell("You cannot edit someone else's protected sign.");
+            sign.refuse("You cannot edit someone else's protected sign.");
             return false;
         }
 
@@ -143,7 +145,7 @@ public class SignEditService {
     private static boolean handleActiveSignEdit(SignContext sign, LockRecord lock) {
         ServerPlayer player = sign.player();
         if (!AccessControlService.canManage(player, lock)) {
-            sign.tell("You cannot edit someone else's protected sign.");
+            sign.refuse("You cannot edit someone else's protected sign.");
             return false;
         }
 
@@ -173,7 +175,7 @@ public class SignEditService {
         if (dormantSign.isPresent()) {
             DormantSignRecord record = dormantSign.get();
             if (!AccessControlService.canManage(sign.player(), record)) {
-                sign.tell("You cannot edit someone else's protected sign.");
+                sign.refuse("You cannot edit someone else's protected sign.");
                 return false;
             }
             if (sign.mode().isEmpty()) {
@@ -192,7 +194,7 @@ public class SignEditService {
         if (maxLocks > 0
             && !AccessControlService.isAdmin(sign.player())
             && sign.lockState().countLocksForPlayer(ownerUuid) >= maxLocks) {
-            sign.tell("You have reached the maximum of " + maxLocks + " locked container(s). Remove an existing lock before adding a new one.");
+            sign.refuse("You have reached the maximum of " + maxLocks + " locked container(s). Remove an existing lock before adding a new one.");
             return false;
         }
 

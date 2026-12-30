@@ -4,6 +4,7 @@ import com.simpleforapanda.privatechests.PrivateChests;
 import com.simpleforapanda.privatechests.model.DormantSignRecord;
 import com.simpleforapanda.privatechests.model.LockRecord;
 import com.simpleforapanda.privatechests.service.AccessControlService;
+import com.simpleforapanda.privatechests.service.DenialMessages;
 import com.simpleforapanda.privatechests.service.LockService;
 import com.simpleforapanda.privatechests.service.SignEditService;
 import com.simpleforapanda.privatechests.state.LockState;
@@ -12,7 +13,6 @@ import com.simpleforapanda.privatechests.util.SignUtils;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -75,9 +75,7 @@ public class ContainerEventHandler {
         if (heldItem.getItem() instanceof BlockItem blockItem && blockItem.getBlock() instanceof SignBlock) {
             Optional<LockRecord> lockOpt = LockService.findLock(serverLevel, clickedPos);
             if (lockOpt.isPresent() && !AccessControlService.canManage(serverPlayer, lockOpt.get())) {
-                serverPlayer.sendSystemMessage(Component.literal(
-                    "You cannot place a sign on someone else's locked container."
-                ));
+                DenialMessages.send(serverPlayer, "You cannot place a sign on someone else's locked container.");
                 serverPlayer.containerMenu.sendAllDataToRemote();
                 return InteractionResult.FAIL;
             }
@@ -85,7 +83,7 @@ public class ContainerEventHandler {
 
         AccessControlService.AccessResult result = AccessControlService.canAccess(serverPlayer, level, clickedPos);
         if (!result.allowed()) {
-            serverPlayer.sendSystemMessage(Component.literal(result.message()));
+            DenialMessages.send(serverPlayer, result.message());
             return InteractionResult.FAIL;
         }
 
@@ -113,7 +111,7 @@ public class ContainerEventHandler {
     }
 
     private static InteractionResult denySignEdit(ServerPlayer player) {
-        player.sendSystemMessage(Component.literal("You cannot edit someone else's protected sign."));
+        DenialMessages.send(player, "You cannot edit someone else's protected sign.");
         return InteractionResult.FAIL;
     }
 
@@ -140,9 +138,7 @@ public class ContainerEventHandler {
 
             LockRecord lock = lockOpt.get();
             if (!AccessControlService.canManage(player, lock)) {
-                player.sendSystemMessage(Component.literal(
-                    "You cannot place a chest next to someone else's locked chest."
-                ));
+                DenialMessages.send(player, "You cannot place a chest next to someone else's locked chest.");
                 player.containerMenu.sendAllDataToRemote();
                 return InteractionResult.FAIL;
             }

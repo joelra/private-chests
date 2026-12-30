@@ -3,6 +3,7 @@ package com.simpleforapanda.privatechests.event;
 import com.simpleforapanda.privatechests.PrivateChests;
 import com.simpleforapanda.privatechests.model.LockRecord;
 import com.simpleforapanda.privatechests.service.AccessControlService;
+import com.simpleforapanda.privatechests.service.DenialMessages;
 import com.simpleforapanda.privatechests.service.LockService;
 import com.simpleforapanda.privatechests.state.LockState;
 import com.simpleforapanda.privatechests.util.ContainerUtils;
@@ -98,7 +99,7 @@ public class BlockBreakHandler {
     }
 
     private static boolean deny(ServerPlayer player, BlockPos pos, String message) {
-        player.sendSystemMessage(Component.literal(message));
+        DenialMessages.send(player, message);
         DeniedBreakResync.queue(player, pos);
         return false;
     }

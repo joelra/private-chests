@@ -1,18 +1,23 @@
 package com.simpleforapanda.privatechests.gametest;
 
+import io.netty.channel.embedded.EmbeddedChannel;
 import com.simpleforapanda.privatechests.model.LockRecord;
 import com.simpleforapanda.privatechests.service.AccessControlService;
 import com.simpleforapanda.privatechests.state.LockState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.FilteredText;
+import net.minecraft.server.network.ServerCommonPacketListenerImpl;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 import java.util.ArrayList;
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -80,5 +85,18 @@ final class GameTestFixtures {
         LockRecord record = created.withOwner(ownerUuid, ownerName);
         lockState(helper).replaceLock(created, record);
         return record;
+    }
+
+    /** Every chat message sent to a mock player so far. */
+    static List<String> chatSentTo(ServerPlayer mockPlayer) throws ReflectiveOperationException {
+        Field connection = ServerCommonPacketListenerImpl.class.getDeclaredField("connection");
+        connection.setAccessible(true);
+        Field channel = Connection.class.getDeclaredField("channel");
+        channel.setAccessible(true);
+        EmbeddedChannel embedded = (EmbeddedChannel) channel.get(connection.get(mockPlayer.connection));
+        return embedded.outboundMessages().stream()
+            .filter(ClientboundSystemChatPacket.class::isInstance)
+            .map(packet -> ((ClientboundSystemChatPacket) packet).content().getString())
+            .toList();
     }
 }

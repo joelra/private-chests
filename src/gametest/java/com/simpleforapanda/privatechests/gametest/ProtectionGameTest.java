@@ -1,5 +1,6 @@
 package com.simpleforapanda.privatechests.gametest;
 
+import java.util.List;
 import com.simpleforapanda.privatechests.PrivateChests;
 import com.simpleforapanda.privatechests.model.AccessMode;
 import com.simpleforapanda.privatechests.model.LockRecord;
@@ -366,5 +367,35 @@ public class ProtectionGameTest {
             }
             helper.succeed();
         });
+    }
+
+    @GameTest
+    public void repeatedAttemptsDoNotSpamChat(GameTestHelper helper) throws ReflectiveOperationException {
+        helper.setBlock(CHEST_REL, Blocks.CHEST);
+        lockDirectly(helper, CHEST_REL, ABSENT_OWNER, "AbsentOwner");
+        BlockPos signRel = CHEST_REL.north();
+        ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+
+        for (int i = 0; i < 5; i++) {
+            for (BlockPos rel : new BlockPos[]{CHEST_REL, signRel}) {
+                BlockPos abs = helper.absolutePos(rel);
+                stranger.gameMode.useItemOn(stranger, helper.getLevel(), ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(abs), Direction.UP, abs, false));
+                stranger.gameMode.destroyBlock(abs);
+            }
+            editSign(helper, signRel, stranger, "hacked");
+        }
+
+        List<String> expected = List.of(
+            "Cannot open AbsentOwner's protected chest. Permission denied.",
+            "Cannot break someone else's locked container.",
+            "You cannot edit someone else's protected sign.",
+            "You cannot break someone else's protected sign.");
+        List<String> received = GameTestFixtures.chatSentTo(stranger).stream().filter(expected::contains).toList();
+        if (!received.equals(expected)) {
+            helper.fail("Each refusal should be shown exactly once, but got: " + received);
+            return;
+        }
+        helper.succeed();
     }
 }

@@ -24,6 +24,7 @@ If you moved a server from Minecraft 1.21.11 to 26.x, install this update: it br
 
 ### Changes
 
+- Repeatedly clicking, editing, or breaking something you have no access to no longer fills your chat: the same message is shown at most once every 3 seconds.
 - `/lock list` and `/private_chests list` no longer load chunks, so they no longer freeze the server when there are many locks. A lock from an earlier version is listed as "Container" until someone has been near it.
 - `/lock list` and `/lock info` now show the dimension for locks outside the overworld.
 - Hoppers, droppers, crafters, and copper golems are blocked for everyone's locks, including your own: automation cannot tell who built it.
