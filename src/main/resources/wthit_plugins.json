@@ -1,0 +1,8 @@
+{
+	"private-chests:locks": {
+		"entrypoints": {
+			"common": "com.simpleforapanda.privatechests.integration.WthitLocks"
+		},
+		"side": "server"
+	}
+}
