@@ -47,6 +47,8 @@ It works on chests (including double, trapped, and copper chests) and barrels, i
 
 **Change access:** edit the sign.
 
+**Add more players than fit on the sign:** look at the container and use `/lock add <player>`. The sign's text stays as it is, and editing it later doesn't affect the players you added this way. `/lock remove <player>` takes their access back. Removing the lock removes them too.
+
 **Remove a lock:** break the sign or the container, or remove the marker from the sign.
 
 **Double chests:** add a chest to your locked one and the lock covers both halves. Break one half and the other stays locked if the sign is on it.
@@ -63,6 +65,8 @@ Coordinates refer to the dimension you are in.
 |---|---|
 | `/lock list` | Lists your locks, with their mode and allowed players |
 | `/lock info <x> <y> <z>` | Shows the details of one of your locks |
+| `/lock add <player>` | Gives a player access to the container you are looking at, without using space on the sign |
+| `/lock remove <player>` | Takes back access given with `/lock add` |
 | `/lock transfer <player> <x> <y> <z>` | Gives one of your locks to a player who is online |
 
 ### For admins
@@ -124,9 +128,9 @@ Locks are part of the world, so world backups include them:
 ## Good to know
 
 - **Copper golems and crafters ignore locks by default.** Minecraft doesn't record who made them, so the mod can't tell yours from someone else's. A golem can carry items out of a locked copper chest into an unlocked chest nearby. Keep valuables in a normal chest, which golems only add items to, or a barrel, which they don't use. Admins can set `blockGolemsAndCrafters` to `true` to block them all, but then owners can't use their own on locked containers either.
-- **Names on signs stay with the player.** The mod remembers which account a listed name belongs to, from the moment you write the sign if they are online, or else from the first time they open the container. They keep access if they rename, and whoever takes the old name is refused.
+- **Names stay with the player.** The mod remembers which account a name on a sign or in `/lock add` belongs to, from the moment you add it if they are online, or else from the first time they open the container. They keep access if they rename, and whoever takes the old name is refused.
 - **Until then, anyone with that name gets in.** The same goes for servers in offline mode, where players have nothing but their name.
-- **To give a name to a different account,** remove it from the sign, save, and add it again.
+- **To give a name to a different account,** remove it from the sign, save, and add it again. For a player added by command, use `/lock remove` and then `/lock add`.
 - **Linking a Bedrock account to a Java account changes who the server sees.** If a listed player does this, put their Java name on the sign. If an owner does, an admin has to transfer their locks to them.
 - **Java and Bedrock players with the same name share access.** Listing `Steve` or `.Steve` lets in both.
 - **Underscores and spaces count as the same,** because Bedrock names can contain spaces. `John_Doe` and `John Doe` can't be told apart.

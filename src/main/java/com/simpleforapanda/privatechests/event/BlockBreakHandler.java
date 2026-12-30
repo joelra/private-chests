@@ -5,6 +5,7 @@ import com.simpleforapanda.privatechests.model.LockRecord;
 import com.simpleforapanda.privatechests.service.AccessControlService;
 import com.simpleforapanda.privatechests.service.DenialMessages;
 import com.simpleforapanda.privatechests.service.LockService;
+import com.simpleforapanda.privatechests.service.PlayerAccessService;
 import com.simpleforapanda.privatechests.state.LockState;
 import com.simpleforapanda.privatechests.util.ContainerUtils;
 import com.simpleforapanda.privatechests.util.SignUtils;
@@ -71,7 +72,8 @@ public class BlockBreakHandler {
                 .ifPresent(lock -> {
                     lockState.removeLock(lock);
                     PrivateChests.LOGGER.info("Player {} broke protected sign at {}, lock removed", player.getName().getString(), pos);
-                    serverPlayer.sendSystemMessage(Component.literal("Protection sign broken. Lock has been removed."));
+                    serverPlayer.sendSystemMessage(Component.literal(
+                        "Protection sign broken. Lock has been removed." + PlayerAccessService.describeLostPlayers(lock)));
                 });
         }
     }
@@ -90,7 +92,8 @@ public class BlockBreakHandler {
 
         lockState.removeLock(lock);
         PrivateChests.LOGGER.info("Player {} broke locked container at {}, lock removed", player.getName().getString(), pos);
-        player.sendSystemMessage(Component.literal("Locked container broken. Lock has been removed."));
+        player.sendSystemMessage(Component.literal(
+            "Locked container broken. Lock has been removed." + PlayerAccessService.describeLostPlayers(lock)));
     }
 
     private static boolean canBreak(ServerPlayer player, LockRecord lock) {

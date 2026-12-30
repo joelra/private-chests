@@ -12,7 +12,8 @@
 			"com.simpleforapanda.privatechests.gametest.PlacementRestrictionGameTest",
 			"com.simpleforapanda.privatechests.gametest.MobAndAutomationGameTest",
 			"com.simpleforapanda.privatechests.gametest.LockConsistencyGameTest",
-			"com.simpleforapanda.privatechests.gametest.CommandGameTest"
+			"com.simpleforapanda.privatechests.gametest.CommandGameTest",
+			"com.simpleforapanda.privatechests.gametest.PlayerAccessGameTest"
 		]
 	},
 	"depends": {

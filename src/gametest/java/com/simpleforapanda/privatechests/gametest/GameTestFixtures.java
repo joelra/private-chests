@@ -88,15 +88,23 @@ final class GameTestFixtures {
     }
 
     /** Every chat message sent to a mock player so far. */
-    static List<String> chatSentTo(ServerPlayer mockPlayer) throws ReflectiveOperationException {
-        Field connection = ServerCommonPacketListenerImpl.class.getDeclaredField("connection");
-        connection.setAccessible(true);
-        Field channel = Connection.class.getDeclaredField("channel");
-        channel.setAccessible(true);
-        EmbeddedChannel embedded = (EmbeddedChannel) channel.get(connection.get(mockPlayer.connection));
-        return embedded.outboundMessages().stream()
+    static List<String> chatSentTo(ServerPlayer mockPlayer) {
+        return channelOf(mockPlayer).outboundMessages().stream()
             .filter(ClientboundSystemChatPacket.class::isInstance)
             .map(packet -> ((ClientboundSystemChatPacket) packet).content().getString())
             .toList();
+    }
+
+    /** Where everything the server sends to a mock player ends up. */
+    static EmbeddedChannel channelOf(ServerPlayer mockPlayer) {
+        try {
+            Field connection = ServerCommonPacketListenerImpl.class.getDeclaredField("connection");
+            connection.setAccessible(true);
+            Field channel = Connection.class.getDeclaredField("channel");
+            channel.setAccessible(true);
+            return (EmbeddedChannel) channel.get(connection.get(mockPlayer.connection));
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
     }
 }

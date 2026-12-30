@@ -33,16 +33,14 @@ public class AccessControlService {
         }
 
         LockRecord lock = enforcedLock.get();
-        if (lock.getAccessMode().isPublic() || canManage(player, lock)) {
-            return AccessResult.allow();
-        }
-
         String name = player.getName().getString();
         String floodgatePrefix = PrivateChests.getConfig().getFloodgatePrefix();
-        if (lock.isUserAllowed(player.getUUID(), name, floodgatePrefix)) {
-            LockRecord withPlayer = lock.withKnownPlayer(player.getUUID(), name, floodgatePrefix);
-            if (withPlayer != lock) {
-                LockState.get(serverLevel.getServer()).replaceLock(lock, withPlayer);
+        if (canOpen(player, lock)) {
+            if (!canManage(player, lock) && isListed(player, lock)) {
+                LockRecord withPlayer = lock.withKnownPlayer(player.getUUID(), name, floodgatePrefix);
+                if (withPlayer != lock) {
+                    LockState.get(serverLevel.getServer()).replaceLock(lock, withPlayer);
+                }
             }
             return AccessResult.allow();
         }
@@ -51,17 +49,27 @@ public class AccessControlService {
         String containerType = ContainerUtils.describe(serverLevel, lock).toLowerCase(Locale.ROOT);
         return AccessResult.deny("Cannot open " + ownerName + "'s protected " + containerType + ". "
             + (lock.isNameListed(name, floodgatePrefix)
-                ? "The sign lists your name for a different account. The owner can remove it, then add it again."
+                ? "Your name was given access for a different account. The owner can remove it, then add it again."
                 : "Permission denied."));
     }
 
-    /** Ties the names on a sign to the accounts of players who are online while it is written. */
+    /** Ties the names on a lock to the accounts of the players who are online right now. */
     static LockRecord withOnlinePlayers(MinecraftServer server, LockRecord lock) {
         String floodgatePrefix = PrivateChests.getConfig().getFloodgatePrefix();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             lock = lock.withKnownPlayer(player.getUUID(), player.getName().getString(), floodgatePrefix);
         }
         return lock;
+    }
+
+    /** Whether the lock lets the player in. Only looks, so unlike opening it never ties a name to an account. */
+    public static boolean canOpen(ServerPlayer player, LockRecord lock) {
+        return lock.getAccessMode().isPublic() || canManage(player, lock) || isListed(player, lock);
+    }
+
+    /** Whether the player is one of those the owner gave access. */
+    public static boolean isListed(ServerPlayer player, LockRecord lock) {
+        return lock.isUserAllowed(player.getUUID(), player.getName().getString(), PrivateChests.getConfig().getFloodgatePrefix());
     }
 
     /** Whether the player may edit, extend, transfer or remove this lock. */

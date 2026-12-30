@@ -151,6 +151,37 @@ class LockRecordTest {
         assertSame(record, record.withKnownPlayer(GUEST_UUID, "Mallory", "."));
     }
 
+    @Test
+    void editingTheSignLeavesPlayersAddedByCommandAlone() {
+        LockRecord record = recordWithAllowedUsers("Alice").withPlayerAdded("Carol");
+
+        LockRecord edited = record.withAccess(AccessMode.PUBLIC, Set.of()).withAccess(AccessMode.PRIVATE, Set.of("Bob"));
+
+        assertEquals(Set.of("Bob"), edited.getNamesOnSign());
+        assertEquals(Set.of("Carol"), edited.getNamesAddedByCommand());
+        assertTrue(edited.isUserAllowed(GUEST_UUID, "Carol", "."));
+        assertFalse(edited.isUserAllowed(GUEST_UUID, "Alice", "."));
+    }
+
+    @Test
+    void playersAddedByCommandSurviveSaving() {
+        LockRecord record = recordWithAllowedUsers("Alice").withPlayerAdded("Carol").withKnownPlayer(GUEST_UUID, "Carol", ".");
+
+        LockRecord restored = LockRecord.fromNbt(record.toNbt());
+
+        assertEquals(record, restored);
+        assertEquals(Set.of("Carol"), restored.getNamesAddedByCommand());
+        assertFalse(restored.isUserAllowed(STRANGER_UUID, "Carol", "."));
+    }
+
+    @Test
+    void onlyPlayersAddedByCommandCanBeRemoved() {
+        LockRecord record = recordWithAllowedUsers("Alice").withPlayerAdded("Some_Player");
+
+        assertSame(record, record.withPlayerRemoved("Alice", "."));
+        assertEquals(Set.of("Alice"), record.withPlayerRemoved(".some player", ".").getAllowedUsers());
+    }
+
     private static LockRecord recordWithAllowedUsers(String... users) {
         return new LockRecord(
             Level.OVERWORLD,

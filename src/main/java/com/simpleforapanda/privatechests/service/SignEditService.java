@@ -89,7 +89,7 @@ public class SignEditService {
             return handleUnlockedContainer(sign, dormantSign);
         }
         return existingLock.get().getSignPos().equals(signPos)
-            ? handleActiveSignEdit(sign, existingLock.get())
+            ? handleActiveSignEdit(sign, existingLock.get(), newLines.stream().noneMatch(line -> line.raw().isBlank()))
             : handleAdditionalSign(sign, existingLock.get(), dormantSign);
     }
 
@@ -142,7 +142,7 @@ public class SignEditService {
     }
 
     /** The sign that controls the lock. */
-    private static boolean handleActiveSignEdit(SignContext sign, LockRecord lock) {
+    private static boolean handleActiveSignEdit(SignContext sign, LockRecord lock, boolean isFull) {
         ServerPlayer player = sign.player();
         if (!AccessControlService.canManage(player, lock)) {
             sign.refuse("You cannot edit someone else's protected sign.");
@@ -153,22 +153,23 @@ public class SignEditService {
             PrivateChests.LOGGER.info("Player {} removed protection marker from sign at {}, removing lock",
                 player.getName().getString(), sign.signPos());
             sign.lockState().removeLock(lock);
-            sign.tell("Protection removed from container.");
+            sign.tell("Protection removed from container." + PlayerAccessService.describeLostPlayers(lock));
             return true;
         }
 
         AccessMode mode = sign.mode().get();
         Set<String> allowedUsers = sign.allowedUsers(lock.getOwnerName());
-        if (lock.getAccessMode() == mode && allowedUsers.equals(lock.getAllowedUsers())) {
+        if (lock.getAccessMode() == mode && allowedUsers.equals(lock.getNamesOnSign())) {
             return true;
         }
 
-        sign.lockState().replaceLock(lock,
-            AccessControlService.withOnlinePlayers(sign.level().getServer(), lock.withAccess(mode, allowedUsers)));
+        LockRecord updated = lock.withAccess(mode, allowedUsers);
+        sign.lockState().replaceLock(lock, AccessControlService.withOnlinePlayers(sign.level().getServer(), updated));
         PrivateChests.LOGGER.info("Player {} updated protection at {}", player.getName().getString(), sign.signPos());
         sign.tell(mode.isPublic()
             ? "Protection updated. This container is public."
-            : "Lock updated. " + allowedUsers.size() + " player(s) now have access.");
+            : "Lock updated. " + updated.getAllowedUsers().size() + " player(s) now have access."
+                + (isFull ? " Sign full? Use /lock add <player> to add more players." : ""));
         return true;
     }
 
@@ -216,7 +217,7 @@ public class SignEditService {
         PrivateChests.LOGGER.info("Player {} created new protection at {}", sign.player().getName().getString(), sign.signPos());
         sign.tell(mode.isPublic()
             ? "Container is now public. Anyone can open it, but only the owner or an admin can manage its protection."
-            : "Container is now protected. Only you and listed players can access it.");
+            : "Container is now protected. To add more players, look at it and use /lock add <player>.");
         return true;
     }
 }
