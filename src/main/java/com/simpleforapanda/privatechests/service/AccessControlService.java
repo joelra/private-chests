@@ -49,11 +49,11 @@ public class AccessControlService {
         String containerType = ContainerUtils.describe(serverLevel, lock).toLowerCase(Locale.ROOT);
         return AccessResult.deny("Cannot open " + ownerName + "'s protected " + containerType + ". "
             + (lock.isNameListed(name, floodgatePrefix)
-                ? "The sign lists your name for a different account. The owner can remove it, then add it again."
+                ? "Your name was given access for a different account. The owner can remove it, then add it again."
                 : "Permission denied."));
     }
 
-    /** Ties the names on a sign to the accounts of players who are online while it is written. */
+    /** Ties the names on a lock to the accounts of the players who are online right now. */
     static LockRecord withOnlinePlayers(MinecraftServer server, LockRecord lock) {
         String floodgatePrefix = PrivateChests.getConfig().getFloodgatePrefix();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {

@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * A name on a lock's sign, together with the accounts it has turned out to mean.
+ * A player the owner gave access by name, on the sign or with a command, together with the accounts it has turned out to mean.
  *
  * <p>Names can change hands, so a name only counts until the first matching player
  * is seen. From then on that account has access, whatever it is called. A Java and a
@@ -14,11 +14,16 @@ import java.util.UUID;
  *
  * @param javaUuid    the Java account, or null while unknown
  * @param bedrockUuid the Bedrock account as Floodgate presents it, or null while unknown
+ * @param addedByCommand whether this comes from {@code /lock add}, so that editing the sign leaves it alone
  */
-public record AllowedUser(String name, UUID javaUuid, UUID bedrockUuid) {
+public record AllowedUser(String name, UUID javaUuid, UUID bedrockUuid, boolean addedByCommand) {
 
     public static AllowedUser unknown(String name) {
-        return new AllowedUser(name, null, null);
+        return new AllowedUser(name, null, null, false);
+    }
+
+    static AllowedUser byCommand(String name) {
+        return new AllowedUser(name, null, null, true);
     }
 
     public boolean allows(UUID uuid, String username, String floodgatePrefix) {
@@ -37,9 +42,9 @@ public record AllowedUser(String name, UUID javaUuid, UUID bedrockUuid) {
             return this;
         }
         if (isBedrock(uuid)) {
-            return bedrockUuid != null ? this : new AllowedUser(name, javaUuid, uuid);
+            return bedrockUuid != null ? this : new AllowedUser(name, javaUuid, uuid, addedByCommand);
         }
-        return javaUuid != null ? this : new AllowedUser(name, uuid, bedrockUuid);
+        return javaUuid != null ? this : new AllowedUser(name, uuid, bedrockUuid, addedByCommand);
     }
 
     /** Floodgate puts the Xbox ID in the lower half of the UUID and leaves the upper half empty. */
@@ -71,12 +76,16 @@ public record AllowedUser(String name, UUID javaUuid, UUID bedrockUuid) {
         if (bedrockUuid != null) {
             tag.putString("BedrockUuid", bedrockUuid.toString());
         }
+        if (addedByCommand) {
+            tag.putBoolean("AddedByCommand", true);
+        }
         return tag;
     }
 
     /** Entries saved before 1.7.0 only have a name. */
     static AllowedUser fromNbt(String name, CompoundTag tag) {
-        return new AllowedUser(name, readUuid(tag, "JavaUuid"), readUuid(tag, "BedrockUuid"));
+        return new AllowedUser(name, readUuid(tag, "JavaUuid"), readUuid(tag, "BedrockUuid"),
+            tag.getBoolean("AddedByCommand").orElse(false));
     }
 
     private static UUID readUuid(CompoundTag tag, String key) {

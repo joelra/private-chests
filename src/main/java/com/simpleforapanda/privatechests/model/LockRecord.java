@@ -83,16 +83,44 @@ public class LockRecord {
         this.containerKind = containerKind;
     }
 
-    /** Names that were already listed keep the accounts they are tied to. */
-    public LockRecord withAccess(AccessMode newMode, Set<String> newNames) {
-        Set<AllowedUser> newAllowedUsers = new HashSet<>();
-        for (String name : newNames) {
+    /**
+     * What the sign says now. Names that were already on it keep the accounts they are
+     * tied to, and players added by command keep their access.
+     */
+    public LockRecord withAccess(AccessMode newMode, Set<String> namesOnSign) {
+        Set<AllowedUser> newAllowedUsers = allowedUsers.stream()
+            .filter(AllowedUser::addedByCommand)
+            .collect(Collectors.toCollection(HashSet::new));
+        for (String name : namesOnSign) {
             newAllowedUsers.add(allowedUsers.stream()
-                .filter(user -> user.name().equalsIgnoreCase(name))
+                .filter(user -> !user.addedByCommand() && user.name().equalsIgnoreCase(name))
                 .findFirst()
-                .map(user -> new AllowedUser(name, user.javaUuid(), user.bedrockUuid()))
+                .map(user -> new AllowedUser(name, user.javaUuid(), user.bedrockUuid(), false))
                 .orElseGet(() -> AllowedUser.unknown(name)));
         }
+        return withAllowedUsers(newMode, newAllowedUsers);
+    }
+
+    /** Gives a player access without a place on the sign. */
+    public LockRecord withPlayerAdded(String name) {
+        Set<AllowedUser> newAllowedUsers = new HashSet<>(allowedUsers);
+        newAllowedUsers.add(AllowedUser.byCommand(name));
+        return withAllowedUsers(accessMode, newAllowedUsers);
+    }
+
+    /**
+     * Undoes {@link #withPlayerAdded}; names on the sign stay.
+     *
+     * @return this same record if no such player was added by command
+     */
+    public LockRecord withPlayerRemoved(String username, String floodgatePrefix) {
+        Set<AllowedUser> newAllowedUsers = new HashSet<>(allowedUsers);
+        return newAllowedUsers.removeIf(user -> user.addedByCommand() && user.isNamed(username, floodgatePrefix))
+            ? withAllowedUsers(accessMode, newAllowedUsers)
+            : this;
+    }
+
+    private LockRecord withAllowedUsers(AccessMode newMode, Set<AllowedUser> newAllowedUsers) {
         return new LockRecord(dimension, ownerUuid, ownerName, signPos, containerPositions, newMode, newAllowedUsers, createdAt, System.currentTimeMillis(), containerKind);
     }
 
@@ -148,9 +176,25 @@ public class LockRecord {
         return accessMode;
     }
 
-    /** The listed names, as written on the sign. */
+    /** The names of everyone who was given access, on the sign or by command. */
     public Set<String> getAllowedUsers() {
         return allowedUsers.stream().map(AllowedUser::name).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** The listed names, as written on the sign. */
+    public Set<String> getNamesOnSign() {
+        return getNames(false);
+    }
+
+    public Set<String> getNamesAddedByCommand() {
+        return getNames(true);
+    }
+
+    private Set<String> getNames(boolean addedByCommand) {
+        return allowedUsers.stream()
+            .filter(user -> user.addedByCommand() == addedByCommand)
+            .map(AllowedUser::name)
+            .collect(Collectors.toUnmodifiableSet());
     }
 
     public long getCreatedAt() {
@@ -166,12 +210,12 @@ public class LockRecord {
         return Optional.ofNullable(containerKind);
     }
 
-    /** Whether the sign gives this player access, by account where it is known and by name otherwise. */
+    /** Whether this player was given access, by account where it is known and by name otherwise. */
     public boolean isUserAllowed(UUID uuid, String username, String floodgatePrefix) {
         return allowedUsers.stream().anyMatch(user -> user.allows(uuid, username, floodgatePrefix));
     }
 
-    /** Whether the sign lists this name, no matter which account it belongs to. */
+    /** Whether this name was given access, no matter which account it belongs to. */
     public boolean isNameListed(String username, String floodgatePrefix) {
         return allowedUsers.stream().anyMatch(user -> user.isNamed(username, floodgatePrefix));
     }

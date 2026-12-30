@@ -3,10 +3,18 @@
 ## 1.8.0 (unreleased)
 
 <!-- modrinth
+- New `/lock add <player>` and `/lock remove <player>` for when a sign has no room for more names
 - Jade, WTHIT and The One Probe now show who locked a container, and no longer show its contents to players who can't open it
 
 Existing signs, configs and locks keep working.
 -->
+
+### Add players without using the sign
+
+- Look at your locked container and use `/lock add <player>` to give someone access. There is no limit to how many players you can add, and the sign's text stays as it is.
+- `/lock remove <player>` takes that access back. Players who are on the sign are still removed by editing the sign.
+- Editing the sign doesn't affect players added by command. Removing the lock does remove them, and the message tells you who they were.
+- `/lock info` and `/lock list` show who was added by command.
 
 ### Lock info in Jade, WTHIT, and The One Probe
 

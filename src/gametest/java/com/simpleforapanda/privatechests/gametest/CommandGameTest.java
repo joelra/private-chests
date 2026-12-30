@@ -22,7 +22,7 @@ import static com.simpleforapanda.privatechests.gametest.GameTestFixtures.lockSt
  */
 public class CommandGameTest {
 
-    private static String run(GameTestHelper helper, ServerPlayer player, String command) {
+    static String run(GameTestHelper helper, ServerPlayer player, String command) {
         List<String> lines = new ArrayList<>();
         CommandSource capture = new CommandSource() {
             @Override

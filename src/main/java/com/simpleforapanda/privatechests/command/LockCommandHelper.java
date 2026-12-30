@@ -13,6 +13,8 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -65,7 +67,9 @@ final class LockCommandHelper {
         if (lock.getAccessMode().isPublic()) {
             return "everyone";
         }
-        return lock.getAllowedUsers().isEmpty() ? ifNone : String.join(", ", lock.getAllowedUsers());
+        List<String> users = new ArrayList<>(lock.getNamesOnSign());
+        lock.getNamesAddedByCommand().forEach(name -> users.add(name + " (added by command)"));
+        return users.isEmpty() ? ifNone : String.join(", ", users);
     }
 
     private static String position(LockRecord lock) {
