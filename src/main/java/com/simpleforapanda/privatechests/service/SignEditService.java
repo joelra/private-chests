@@ -163,7 +163,8 @@ public class SignEditService {
             return true;
         }
 
-        sign.lockState().replaceLock(lock, lock.withAccess(mode, allowedUsers));
+        sign.lockState().replaceLock(lock,
+            AccessControlService.withOnlinePlayers(sign.level().getServer(), lock.withAccess(mode, allowedUsers)));
         PrivateChests.LOGGER.info("Player {} updated protection at {}", player.getName().getString(), sign.signPos());
         sign.tell(mode.isPublic()
             ? "Protection updated. This container is public."
@@ -209,7 +210,7 @@ public class SignEditService {
             sign.allowedUsers(ownerName)
         ).withContainerKind(ContainerUtils.getKind(sign.level().getBlockState(sign.attachedPos())));
 
-        sign.lockState().addLock(lock);
+        sign.lockState().addLock(AccessControlService.withOnlinePlayers(sign.level().getServer(), lock));
         sign.lockState().removeDormantSign(sign.level(), sign.signPos());
 
         PrivateChests.LOGGER.info("Player {} created new protection at {}", sign.player().getName().getString(), sign.signPos());

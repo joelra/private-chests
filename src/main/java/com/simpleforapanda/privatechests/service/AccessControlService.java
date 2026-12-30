@@ -3,6 +3,7 @@ package com.simpleforapanda.privatechests.service;
 import com.simpleforapanda.privatechests.PrivateChests;
 import com.simpleforapanda.privatechests.model.DormantSignRecord;
 import com.simpleforapanda.privatechests.model.LockRecord;
+import com.simpleforapanda.privatechests.state.LockState;
 import com.simpleforapanda.privatechests.util.ContainerUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -32,15 +33,35 @@ public class AccessControlService {
         }
 
         LockRecord lock = enforcedLock.get();
-        if (lock.getAccessMode().isPublic()
-            || canManage(player, lock)
-            || lock.isUserAllowed(player.getName().getString(), PrivateChests.getConfig().getFloodgatePrefix())) {
+        if (lock.getAccessMode().isPublic() || canManage(player, lock)) {
+            return AccessResult.allow();
+        }
+
+        String name = player.getName().getString();
+        String floodgatePrefix = PrivateChests.getConfig().getFloodgatePrefix();
+        if (lock.isUserAllowed(player.getUUID(), name, floodgatePrefix)) {
+            LockRecord withPlayer = lock.withKnownPlayer(player.getUUID(), name, floodgatePrefix);
+            if (withPlayer != lock) {
+                LockState.get(serverLevel.getServer()).replaceLock(lock, withPlayer);
+            }
             return AccessResult.allow();
         }
 
         String ownerName = getOwnerName(serverLevel.getServer(), lock);
         String containerType = ContainerUtils.describe(serverLevel, lock).toLowerCase(Locale.ROOT);
-        return AccessResult.deny("Cannot open " + ownerName + "'s protected " + containerType + ". Permission denied.");
+        return AccessResult.deny("Cannot open " + ownerName + "'s protected " + containerType + ". "
+            + (lock.isNameListed(name, floodgatePrefix)
+                ? "The sign lists your name for a different account. The owner can remove it, then add it again."
+                : "Permission denied."));
+    }
+
+    /** Ties the names on a sign to the accounts of players who are online while it is written. */
+    static LockRecord withOnlinePlayers(MinecraftServer server, LockRecord lock) {
+        String floodgatePrefix = PrivateChests.getConfig().getFloodgatePrefix();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            lock = lock.withKnownPlayer(player.getUUID(), player.getName().getString(), floodgatePrefix);
+        }
+        return lock;
     }
 
     /** Whether the player may edit, extend, transfer or remove this lock. */

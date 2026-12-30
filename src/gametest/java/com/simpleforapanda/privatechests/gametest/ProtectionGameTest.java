@@ -206,6 +206,56 @@ public class ProtectionGameTest {
         helper.succeed();
     }
 
+    /** Mock players all have the same name but their own UUID, like a name that changed hands. */
+    @GameTest
+    public void openingTiesTheListedNameToThatPlayer(GameTestHelper helper) {
+        placeLockableChestWithSign(helper);
+        editSign(helper, SIGN_REL, helper.makeMockServerPlayerInLevel(), "[private]");
+        ServerPlayer guest = helper.makeMockServerPlayerInLevel();
+        LockRecord created = lockAt(helper, CHEST_REL).orElseThrow();
+        lockState(helper).replaceLock(created, created.withOwner(ABSENT_OWNER, "AbsentOwner")
+            .withAccess(AccessMode.PRIVATE, Set.of(guest.getName().getString())));
+
+        BlockPos chestAbs = helper.absolutePos(CHEST_REL);
+        if (!AccessControlService.canAccess(guest, helper.getLevel(), chestAbs).allowed()) {
+            helper.fail("The listed player should be able to open the chest");
+        }
+        ServerPlayer nameTaker = helper.makeMockServerPlayerInLevel();
+        AccessControlService.AccessResult result = AccessControlService.canAccess(nameTaker, helper.getLevel(), chestAbs);
+        if (result.allowed()) {
+            helper.fail("Another account with the listed name should be refused once the first one is known");
+        }
+        if (!result.message().contains("different account")) {
+            helper.fail("The refusal should explain why a listed name does not work, but was: " + result.message());
+        }
+        if (!AccessControlService.canAccess(guest, helper.getLevel(), chestAbs).allowed()) {
+            helper.fail("The known player should keep access");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void writingASignTiesNamesOfOnlinePlayers(GameTestHelper helper) {
+        placeLockableChestWithSign(helper);
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        editSign(helper, SIGN_REL, owner, "[private]");
+        // The owner's own name is left off the list, so it has to differ from the listed one
+        LockRecord created = lockAt(helper, CHEST_REL).orElseThrow();
+        lockState(helper).replaceLock(created, created.withOwner(owner.getUUID(), "RenamedOwner"));
+        String onlineName = owner.getName().getString();
+
+        editSign(helper, SIGN_REL, owner, "[private]", onlineName, "OfflineFriend");
+
+        LockRecord lock = lockAt(helper, CHEST_REL).orElseThrow();
+        if (lock.isUserAllowed(UUID.randomUUID(), onlineName, ".")) {
+            helper.fail("The name of an online player should be tied to them as soon as the sign is written");
+        }
+        if (!lock.isUserAllowed(UUID.randomUUID(), "OfflineFriend", ".")) {
+            helper.fail("The name of an offline player should work until they are first seen");
+        }
+        helper.succeed();
+    }
+
     @GameTest
     public void dormantSignActivatesAfterPrimarySignRemoved(GameTestHelper helper) {
         placeLockableChestWithSign(helper);
