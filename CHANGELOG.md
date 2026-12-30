@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.7.0 (unreleased)
+
+<!-- modrinth
+- Names on signs now stay with the player: someone who renames keeps access, and whoever takes the old name doesn't get in
+
+Works with existing signs, configs and locks.
+-->
+
+### Names on signs now stay with the player
+
+Signs still list players by name, but the mod now remembers which account each name belongs to. It learns this when you write the sign, if the player is online, or else the first time they open the container.
+
+- A listed player who changes their name keeps access.
+- Someone who takes over a listed player's old name is refused.
+- To give a name to a different account, remove it from the sign and save, then add it again. This is also needed after a Bedrock player links a Java account.
+
+You don't have to change any signs. On servers in offline mode, access still goes by name only.
+
+### Compatibility notes
+
+- Existing configs and locks keep working. If you go back to an older version, access goes by name again.
+
 ## 1.6.1 — 2026-12-30
 
 <!-- modrinth

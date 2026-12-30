@@ -10,11 +10,11 @@ import net.minecraft.world.level.Level;
 
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Represents a lock on a container group (chest, double chest, or barrel).
@@ -27,7 +27,7 @@ public class LockRecord {
     private final BlockPos signPos;
     private final Set<BlockPos> containerPositions;
     private final AccessMode accessMode;
-    private final Set<String> allowedUsers;
+    private final Set<AllowedUser> allowedUsers;
     private final long createdAt;
     private final long lastUpdatedAt;
     private final ContainerKind containerKind; // null on records saved before 1.6.1
@@ -55,7 +55,8 @@ public class LockRecord {
         long createdAt,
         long lastUpdatedAt
     ) {
-        this(dimension, ownerUuid, ownerName, signPos, containerPositions, accessMode, allowedUsers, createdAt, lastUpdatedAt, null);
+        this(dimension, ownerUuid, ownerName, signPos, containerPositions, accessMode,
+            allowedUsers.stream().map(AllowedUser::unknown).collect(Collectors.toSet()), createdAt, lastUpdatedAt, null);
     }
 
     private LockRecord(
@@ -65,7 +66,7 @@ public class LockRecord {
         BlockPos signPos,
         Set<BlockPos> containerPositions,
         AccessMode accessMode,
-        Set<String> allowedUsers,
+        Set<AllowedUser> allowedUsers,
         long createdAt,
         long lastUpdatedAt,
         ContainerKind containerKind
@@ -82,8 +83,32 @@ public class LockRecord {
         this.containerKind = containerKind;
     }
 
-    public LockRecord withAccess(AccessMode newMode, Set<String> newAllowedUsers) {
+    /** Names that were already listed keep the accounts they are tied to. */
+    public LockRecord withAccess(AccessMode newMode, Set<String> newNames) {
+        Set<AllowedUser> newAllowedUsers = new HashSet<>();
+        for (String name : newNames) {
+            newAllowedUsers.add(allowedUsers.stream()
+                .filter(user -> user.name().equalsIgnoreCase(name))
+                .findFirst()
+                .map(user -> new AllowedUser(name, user.javaUuid(), user.bedrockUuid()))
+                .orElseGet(() -> AllowedUser.unknown(name)));
+        }
         return new LockRecord(dimension, ownerUuid, ownerName, signPos, containerPositions, newMode, newAllowedUsers, createdAt, System.currentTimeMillis(), containerKind);
+    }
+
+    /**
+     * Ties the names that match this player to their account. Not a change of who has
+     * access, so this does not count as an update of the lock.
+     *
+     * @return this same record if there was nothing to tie
+     */
+    public LockRecord withKnownPlayer(UUID uuid, String username, String floodgatePrefix) {
+        Set<AllowedUser> known = allowedUsers.stream()
+            .map(user -> user.withPlayer(uuid, username, floodgatePrefix))
+            .collect(Collectors.toSet());
+        return known.equals(allowedUsers)
+            ? this
+            : new LockRecord(dimension, ownerUuid, ownerName, signPos, containerPositions, accessMode, known, createdAt, lastUpdatedAt, containerKind);
     }
 
     public LockRecord withOwner(UUID newOwnerUuid, String newOwnerName) {
@@ -123,8 +148,9 @@ public class LockRecord {
         return accessMode;
     }
 
+    /** The listed names, as written on the sign. */
     public Set<String> getAllowedUsers() {
-        return Collections.unmodifiableSet(allowedUsers);
+        return allowedUsers.stream().map(AllowedUser::name).collect(Collectors.toUnmodifiableSet());
     }
 
     public long getCreatedAt() {
@@ -140,34 +166,14 @@ public class LockRecord {
         return Optional.ofNullable(containerKind);
     }
 
-    /**
-     * Check if a username is in the allowed list (case-insensitive).
-     * Also handles Floodgate prefix stripping and whitespace normalization.
-     */
-    public boolean isUserAllowed(String username, String floodgatePrefix) {
-        if (username == null) {
-            return false;
-        }
-
-        String normalized = normalizeUsername(username, floodgatePrefix);
-
-        for (String allowed : allowedUsers) {
-            if (normalizeUsername(allowed, floodgatePrefix).equals(normalized)) {
-                return true;
-            }
-        }
-
-        return false;
+    /** Whether the sign gives this player access, by account where it is known and by name otherwise. */
+    public boolean isUserAllowed(UUID uuid, String username, String floodgatePrefix) {
+        return allowedUsers.stream().anyMatch(user -> user.allows(uuid, username, floodgatePrefix));
     }
 
-    private String normalizeUsername(String username, String floodgatePrefix) {
-        String normalized = username.trim().toLowerCase(Locale.ROOT);
-
-        if (floodgatePrefix != null && !floodgatePrefix.isEmpty() && normalized.startsWith(floodgatePrefix.toLowerCase(Locale.ROOT))) {
-            normalized = normalized.substring(floodgatePrefix.length());
-        }
-
-        return normalized.replace('_', ' ');
+    /** Whether the sign lists this name, no matter which account it belongs to. */
+    public boolean isNameListed(String username, String floodgatePrefix) {
+        return allowedUsers.stream().anyMatch(user -> user.isNamed(username, floodgatePrefix));
     }
 
     public CompoundTag toNbt() {
@@ -193,10 +199,8 @@ public class LockRecord {
         tag.put("Containers", containerList);
 
         ListTag userList = new ListTag();
-        for (String user : allowedUsers) {
-            CompoundTag userTag = new CompoundTag();
-            userTag.putString("Name", user);
-            userList.add(userTag);
+        for (AllowedUser user : allowedUsers) {
+            userList.add(user.toNbt());
         }
         tag.put("AllowedUsers", userList);
 
@@ -249,10 +253,11 @@ public class LockRecord {
             }
         });
 
-        Set<String> allowedUsers = new HashSet<>();
+        Set<AllowedUser> allowedUsers = new HashSet<>();
         tag.getList("AllowedUsers").ifPresent(userList -> {
             for (int i = 0; i < userList.size(); i++) {
-                userList.getCompound(i).ifPresent(userTag -> userTag.getString("Name").ifPresent(allowedUsers::add));
+                userList.getCompound(i).ifPresent(userTag -> userTag.getString("Name")
+                    .ifPresent(name -> allowedUsers.add(AllowedUser.fromNbt(name, userTag))));
             }
         });
 

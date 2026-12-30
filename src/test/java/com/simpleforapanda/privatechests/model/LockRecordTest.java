@@ -12,11 +12,15 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LockRecordTest {
 
     private static final UUID OWNER_UUID = UUID.fromString("d1b57f4a-9799-4a6a-8dc0-59f481bfff40");
+    private static final UUID GUEST_UUID = UUID.fromString("0a4f2c86-3a5e-4a7b-9c6d-2f1e8b7a6c5d");
+    private static final UUID STRANGER_UUID = UUID.fromString("7c1e5b0a-6d2f-4e8c-a1b3-9f8e7d6c5b4a");
 
     @BeforeAll
     static void bootstrap() {
@@ -63,38 +67,88 @@ class LockRecordTest {
     void isUserAllowedMatchesCaseInsensitively() {
         LockRecord record = recordWithAllowedUsers("Steve_Jobs");
 
-        assertTrue(record.isUserAllowed("STEVE_JOBS", "."));
-        assertTrue(record.isUserAllowed("steve_jobs", "."));
+        assertTrue(record.isUserAllowed(GUEST_UUID, "STEVE_JOBS", "."));
+        assertTrue(record.isUserAllowed(GUEST_UUID, "steve_jobs", "."));
     }
 
     @Test
     void isUserAllowedTreatsUnderscoresAsSpaces() {
         LockRecord record = recordWithAllowedUsers("Steve_Jobs");
 
-        assertTrue(record.isUserAllowed("Steve Jobs", "."));
+        assertTrue(record.isUserAllowed(GUEST_UUID, "Steve Jobs", "."));
     }
 
     @Test
     void isUserAllowedStripsFloodgatePrefix() {
         LockRecord record = recordWithAllowedUsers("BedrockPlayer");
 
-        assertTrue(record.isUserAllowed(".BedrockPlayer", "."));
-        assertFalse(record.isUserAllowed(".BedrockPlayer", ""));
+        assertTrue(record.isUserAllowed(GUEST_UUID, ".BedrockPlayer", "."));
+        assertFalse(record.isUserAllowed(GUEST_UUID, ".BedrockPlayer", ""));
     }
 
     @Test
     void isUserAllowedRejectsUnlistedAndNullNames() {
         LockRecord record = recordWithAllowedUsers("Alice");
 
-        assertFalse(record.isUserAllowed("Mallory", "."));
-        assertFalse(record.isUserAllowed(null, "."));
+        assertFalse(record.isUserAllowed(GUEST_UUID, "Mallory", "."));
+        assertFalse(record.isUserAllowed(GUEST_UUID, null, "."));
     }
 
     @Test
     void isUserAllowedHandlesNullPrefix() {
         LockRecord record = recordWithAllowedUsers("Alice");
 
-        assertTrue(record.isUserAllowed("alice", null));
+        assertTrue(record.isUserAllowed(GUEST_UUID, "alice", null));
+    }
+
+    @Test
+    void nbtRoundTripKeepsKnownAccounts() {
+        LockRecord known = recordWithAllowedUsers("Alice", "Bob").withKnownPlayer(GUEST_UUID, "Alice", ".");
+
+        LockRecord restored = LockRecord.fromNbt(known.toNbt());
+
+        assertEquals(known, restored);
+        assertTrue(restored.isUserAllowed(GUEST_UUID, "Renamed", "."));
+        assertFalse(restored.isUserAllowed(STRANGER_UUID, "Alice", "."));
+        assertTrue(restored.isUserAllowed(STRANGER_UUID, "Bob", "."));
+    }
+
+    @Test
+    void locksSavedWithOnlyNamesStillLetThosePlayersIn() {
+        CompoundTag saved = recordWithAllowedUsers("Alice").toNbt();
+        assertEquals("[{Name:\"Alice\"}]", saved.getList("AllowedUsers").orElseThrow().toString());
+
+        assertTrue(LockRecord.fromNbt(saved).isUserAllowed(GUEST_UUID, "Alice", "."));
+    }
+
+    @Test
+    void editingTheSignKeepsKnownAccountsOfNamesThatStay() {
+        LockRecord known = recordWithAllowedUsers("Alice").withKnownPlayer(GUEST_UUID, "Alice", ".");
+
+        LockRecord edited = known.withAccess(AccessMode.PRIVATE, Set.of("alice", "Bob"));
+
+        assertEquals(Set.of("alice", "Bob"), edited.getAllowedUsers());
+        assertFalse(edited.isUserAllowed(STRANGER_UUID, "Alice", "."));
+    }
+
+    @Test
+    void removingAndAddingANameForgetsItsAccount() {
+        LockRecord known = recordWithAllowedUsers("Alice").withKnownPlayer(GUEST_UUID, "Alice", ".");
+
+        LockRecord reset = known.withAccess(AccessMode.PRIVATE, Set.of()).withAccess(AccessMode.PRIVATE, Set.of("Alice"));
+
+        assertTrue(reset.isUserAllowed(STRANGER_UUID, "Alice", "."));
+    }
+
+    @Test
+    void tyingAnAccountIsNotAnUpdateOfTheLock() {
+        LockRecord record = sampleRecord();
+        LockRecord known = record.withKnownPlayer(GUEST_UUID, "Alice", ".");
+
+        assertNotEquals(record, known);
+        assertEquals(record.getLastUpdatedAt(), known.getLastUpdatedAt());
+        assertSame(known, known.withKnownPlayer(GUEST_UUID, "Alice", "."));
+        assertSame(record, record.withKnownPlayer(GUEST_UUID, "Mallory", "."));
     }
 
     private static LockRecord recordWithAllowedUsers(String... users) {
