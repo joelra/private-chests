@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.8.0 (unreleased)
+
+<!-- modrinth
+- Jade, WTHIT and The One Probe now show who locked a container, and no longer show its contents to players who can't open it
+
+Existing signs, configs and locks keep working.
+-->
+
+### Lock info in Jade, WTHIT, and The One Probe
+
+- Looking at a locked container now shows whose it is. The mod has to be on both the server and the player's client.
+- **Fixed:** with one of these mods on the server, players could see what was inside containers they can't open.
+
 ## 1.7.0 — 2026-12-30
 
 <!-- modrinth

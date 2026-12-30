@@ -26,6 +26,22 @@ base {
 	archivesName = prop("archives_base_name")
 }
 
+// Mods that show what a player is looking at. Support for one is built only if its
+// version is set in versions/*/gradle.properties, so a Minecraft version it has not
+// been released for yet can go without. The value is what its class names start with.
+val overlayMods = mapOf("jade" to "Jade", "wthit" to "Wthit", "theoneprobe" to "TheOneProbe")
+val supportedOverlays = overlayMods.keys.filter { hasProperty("${it}_version") }
+val testedOverlays = supportedOverlays.filter { findProperty("${it}_tested") != "false" }
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven("https://api.modrinth.com/maven") { name = "Modrinth" }
+		}
+		filter { includeGroup("maven.modrinth") }
+	}
+}
+
 // There is no client code; the split only keeps client classes off main's
 // classpath, so using one by accident fails to compile.
 loom.splitEnvironmentSourceSets()
@@ -37,12 +53,42 @@ val gametest = sourceSets.create("gametest") {
 	runtimeClasspath += main.runtimeClasspath + main.output
 }
 
+// The tests that need the overlay mods are apart from the others: The One Probe adds
+// items, so a dev server that has it turns away players who don't
+val overlaytest = sourceSets.create("overlaytest") {
+	compileClasspath += gametest.compileClasspath + gametest.output
+	runtimeClasspath += gametest.runtimeClasspath + gametest.output
+}
+if (legacyMinecraft) {
+	loom.createRemapConfigurations(overlaytest)
+}
+
+fun leaveOutOverlays(sources: SourceSet, included: List<String>) {
+	val leftOut = overlayMods.filterKeys { it !in included }.values
+	sources.java.exclude(leftOut.map { "**/$it*.java" })
+	tasks.named<ProcessResources>(sources.processResourcesTaskName) {
+		inputs.property("leftOutOverlays", leftOut.toList())
+		// Naming a class that is not there would crash the overlay mod
+		filesMatching("fabric.mod.json") {
+			filter { line -> line.takeUnless { leftOut.any { name -> ".$name" in it } } }
+		}
+		if ("wthit" !in included) {
+			exclude("wthit_plugins.json")
+		}
+	}
+}
+leaveOutOverlays(main, supportedOverlays)
+leaveOutOverlays(overlaytest, testedOverlays)
+
 loom.mods {
 	register("private-chests") {
 		sourceSet(main)
 	}
 	register("private-chests-gametest") {
 		sourceSet(gametest)
+	}
+	register("private-chests-overlaytest") {
+		sourceSet(overlaytest)
 	}
 }
 
@@ -53,7 +99,7 @@ loom.runs {
 	}
 	register("gametest") {
 		server()
-		sourceSet = gametest.name
+		sourceSet = overlaytest.name
 		displayName = "Game Test"
 		jvmArguments.add("-Dfabric-api.gametest")
 		jvmArguments.add("-Dfabric-api.gametest.report-file=${layout.buildDirectory.get()}/junit-gametest.xml")
@@ -71,6 +117,20 @@ dependencies {
 	val modApi = if (legacyMinecraft) "modImplementation" else "implementation"
 	modApi("net.fabricmc:fabric-loader:${prop("loader_version")}")
 	modApi("net.fabricmc.fabric-api:fabric-api:${prop("fabric_version")}")
+
+	fun modrinth(name: String) = "maven.modrinth:$name:"
+	val overlayDependencies = mapOf(
+		"jade" to listOf(modrinth("jade") + findProperty("jade_version")),
+		"wthit" to listOf(modrinth("wthit") + findProperty("wthit_version"), modrinth("badpackets") + findProperty("badpackets_version")),
+		"theoneprobe" to listOf(modrinth("the-one-probe") + findProperty("theoneprobe_version"),
+			modrinth("forge-config-api-port") + findProperty("forgeconfigapiport_version")),
+	)
+	for (overlay in supportedOverlays) {
+		(if (legacyMinecraft) "modCompileOnly" else "compileOnly")(overlayDependencies.getValue(overlay).first())
+	}
+	for (dependency in testedOverlays.flatMap(overlayDependencies::getValue)) {
+		(if (legacyMinecraft) "modOverlaytestImplementation" else "overlaytestImplementation")(dependency)
+	}
 
 	testImplementation("net.fabricmc:fabric-loader-junit:${prop("loader_version")}")
 }

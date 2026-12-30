@@ -15,9 +15,25 @@ One codebase builds a jar for each supported Minecraft version, using [Stonecutt
 
 Put a version in front to run a task for that version only, such as `./gradlew :26.2:runGametest`.
 
-The in-world tests are in `src/gametest` and are not part of the released jars. On the dev server, run them with `/test run private-chests-gametest:*`.
+The in-world tests are in `src/gametest` and `src/overlaytest` and are not part of the released jars. On the dev server, run them with `/test run private-chests-gametest:*`.
 
 To edit against another Minecraft version in your IDE, use the `stonecutterSwitchTo...` Gradle tasks. Run `./gradlew "Reset active project"` before committing, or CI fails.
+
+## Jade, WTHIT, and The One Probe
+
+Support for these overlay mods is in `integration/`. They are only needed to compile and test: a server doesn't need them, and `fabric.mod.json` must not depend on them. The tests in `src/overlaytest` run with the real mods as part of `runGametest`. They are not on the dev server, because The One Probe adds items and would turn away players who don't have it.
+
+Their versions are set per Minecraft version in `versions/<version>/gradle.properties`, as version numbers or IDs from Modrinth:
+
+| Property | Meaning |
+|---|---|
+| `jade_version`, `wthit_version`, `theoneprobe_version` | The version to build against. Leave it out and that jar has no support for the mod |
+| `badpackets_version`, `forgeconfigapiport_version` | What WTHIT and The One Probe need to run in the tests |
+| `<mod>_tested=false` | Builds support but skips its tests, for a release that doesn't run on this exact Minecraft version |
+
+**When adding a Minecraft version,** set these for the overlay mods that already support it and leave out the others. Add them in a later release once they are available.
+
+**When updating an overlay mod,** a changed API shows up as a compile error, and changed behavior as a failing test. Two things are not part of the mods' APIs, so check them first: where WTHIT keeps the container's name (`customName`), and the order in which WTHIT asks its plugins for data. Also look at a locked chest with a real client, since the tests only check what the server sends.
 
 ## Releasing
 
