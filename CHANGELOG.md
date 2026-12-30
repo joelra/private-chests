@@ -1,55 +1,58 @@
 # Changelog
 
-## 1.6.1 (unreleased)
+## 1.6.1 — 2026-12-30
 
 <!-- modrinth
-- Locks are no longer lost when a server moves from Minecraft 1.21.11 to 26.x. Servers that already upgraded get their old locks back automatically
-- Locked containers are now also protected from copper golems, crafters, the wither, and the ender dragon
-- Fixed several ways a lock could be lost, bypassed, or left behind, such as when extending or breaking double chests
+- Locks are no longer lost when a server moves from Minecraft 1.21.11 to 26.x. If you already moved, your old locks come back on the next start
+- Copper golems, crafters, the wither and the ender dragon can no longer get into or destroy locked containers
+- Fixed locks being lost or left behind when chests are extended, half broken, or have a second sign
 - `/private_chests list` no longer freezes the server when there are many locks
-- Refusal messages no longer fill the chat (new setting `denialMessageCooldownSeconds`)
+- Clicking a locked chest over and over no longer fills the chat
 
 Existing configs and locks keep working. Minecraft 26.4.x needs Fabric Loader 0.20.0+.
 -->
 
-If you moved a server from Minecraft 1.21.11 to 26.x, install this update: it brings back the locks that went missing. It also closes several ways around a lock.
+If you moved a server from Minecraft 1.21.11 to 26.x, install this update. It brings back the locks that went missing.
+
+### Lost locks after moving to 26.x
+
+Minecraft 26.x keeps mod data in a different folder and leaves the old lock file behind, so every container came up unlocked. The old locks are now imported the first time the server starts. This also works if you already moved: the old locks come back, and any made since then are kept.
 
 ### Security fixes
 
 - Copper golems no longer take items out of locked chests or put items into them.
 - Crafters can no longer push items into locked containers.
 - The wither and the ender dragon can no longer destroy locked containers or their signs.
-- Modified clients can no longer lock a container by sending text for a sign they are not allowed to edit, such as a waxed one.
-- `/lock info` and breaking blocks can no longer be used to make the server load far-away chunks.
+- Modified clients can no longer lock a container through a sign they aren't allowed to edit, such as a waxed one.
+- Players can no longer make the server load far-away chunks with `/lock info` or by breaking blocks.
 
 ### Fixes
 
-- **Locks are no longer lost when a server moves from Minecraft 1.21.11 to 26.x.** Minecraft 26.x keeps mod data in a different folder and does not bring the old lock file along, so every chest came up unlocked. Locks are now carried over automatically the first time the server starts, including on servers that already upgraded: the old locks come back, and any locks made since the upgrade are kept.
 - Placing a chest next to a locked one no longer removes the lock when the new chest joins a different neighbour.
 - Breaking one half of a locked double chest no longer unlocks the other half while its sign is still there.
-- Breaking an extra (inactive) protection sign now fully removes it. Previously the next player to place a sign in that spot could not edit or break it.
-- When protection is suspended because the owner is banned, the owner's signs can now be broken, not just the containers. Protection also returns as soon as a temporary ban runs out.
-- A container whose sign is gone is now treated as unlocked everywhere. Previously anyone could open it, but breaking it was still refused.
-- After you are refused a break on someone else's sign, the server now sends the sign's text again so it does not stay blank.
+- Breaking an extra, inactive protection sign now fully removes it. Before, the next player to place a sign there couldn't edit or break it.
+- While an owner is banned, their signs can now be broken as well as their containers. Protection returns as soon as a temporary ban runs out.
+- A container whose sign is gone no longer refuses to be broken.
+- A sign's text no longer stays blank after you try to break someone else's sign.
 
 ### Changes
 
-- Repeatedly clicking, editing, or breaking something you have no access to no longer fills your chat: the same message is shown at most once every 3 seconds. Change the delay with the new `denialMessageCooldownSeconds` setting, or set it to 0 to show every message.
-- New settings are now added to your existing config file automatically when the server starts. Your own values are kept.
-- `/lock list` and `/private_chests list` no longer load chunks, so they no longer freeze the server when there are many locks. A lock from an earlier version is listed as "Container" until someone has been near it.
+- The same refusal message is shown at most once every 3 seconds, so clicking a locked chest over and over no longer fills the chat. Change this with the new `denialMessageCooldownSeconds` setting; 0 shows every message.
+- Settings added by an update are now written into your existing config file when the server starts. Your own values are kept.
+- `/lock list` and `/private_chests list` no longer load chunks, so they don't freeze the server when there are many locks. Locks from earlier versions are listed as "Container" until someone has been near them.
 - `/lock list` and `/lock info` now show the dimension for locks outside the overworld.
-- Hoppers, droppers, crafters, and copper golems are blocked for everyone's locks, including your own: automation cannot tell who built it.
+- Crafters and copper golems are blocked on your own locked containers too, as hoppers and droppers already were.
 
 ### Compatibility notes
 
-- Five jars — install the one matching your server:
-  - `private-chests-1.6.1+1.21.11.jar` — Minecraft 1.21.11, Java 21+
-  - `private-chests-1.6.1+26.1.1.jar` — Minecraft 26.1.x, Java 25+
-  - `private-chests-1.6.1+26.2.jar` — Minecraft 26.2, Java 25+
-  - `private-chests-1.6.1+26.3.jar` — Minecraft 26.3, Java 25+
-  - `private-chests-1.6.1+26.4.1.jar` — Minecraft 26.4.x, Java 25+
-- Requires Fabric API and Fabric Loader 0.19.3+, or 0.20.0+ on Minecraft 26.4.x. Server-side only — players do not need to install anything.
-- Existing configs keep working; the new setting is added on first start.
+- Install the jar that matches your server:
+  - `private-chests-1.6.1+1.21.11.jar`: Minecraft 1.21.11, Java 21+
+  - `private-chests-1.6.1+26.1.1.jar`: Minecraft 26.1.x, Java 25+
+  - `private-chests-1.6.1+26.2.jar`: Minecraft 26.2, Java 25+
+  - `private-chests-1.6.1+26.3.jar`: Minecraft 26.3, Java 25+
+  - `private-chests-1.6.1+26.4.1.jar`: Minecraft 26.4.x, Java 25+
+- Requires Fabric API and Fabric Loader 0.19.3+, or 0.20.0+ on Minecraft 26.4.x. Players don't need to install anything.
+- Existing configs and locks keep working.
 
 ## 1.6.0 — 2026-12-28
 
